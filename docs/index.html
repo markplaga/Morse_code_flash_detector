@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0b0d10">
+<title>Morse Flash Reader</title>
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Morse Reader">
+<style>
+  :root {
+    --bg: #0b0d10;
+    --surface: #15191f;
+    --surface-2: #1d232b;
+    --border: #2a313b;
+    --text: #e8ecf1;
+    --muted: #8b95a3;
+    --accent: #ffd166;
+    --on: #4ade80;
+    --warn: #f59e0b;
+    --danger: #f87171;
+    --radius: 14px;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); }
+  body {
+    font: 16px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+    padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+             max(20px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    -webkit-text-size-adjust: 100%;
+  }
+  main { max-width: 640px; margin: 0 auto; display: grid; gap: 12px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  h1 { font-size: 18px; margin: 0; letter-spacing: .2px; }
+  .pill {
+    font-size: 13px; padding: 4px 10px; border-radius: 999px;
+    background: var(--surface-2); color: var(--muted); border: 1px solid var(--border);
+    display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+  }
+  .pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+  .pill.ok { color: var(--on); }
+  .pill.warn { color: var(--warn); }
+  .pill.lit { color: var(--accent); }
+
+  .viewer {
+    position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000;
+    border-radius: var(--radius); overflow: hidden; border: 1px solid var(--border);
+    touch-action: manipulation;
+  }
+  .viewer video, .viewer canvas.overlay {
+    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill;
+  }
+  .viewer .start {
+    position: absolute; inset: 0; display: grid; place-items: center; text-align: center;
+    background: radial-gradient(circle at 50% 45%, #1d232b, #000 75%);
+    color: var(--muted); padding: 16px;
+  }
+  .viewer .start p { margin: 10px 0 0; font-size: 14px; max-width: 28ch; }
+  .hint {
+    position: absolute; left: 8px; bottom: 8px; font-size: 12px; color: #fff;
+    background: rgba(0,0,0,.55); padding: 3px 8px; border-radius: 8px; pointer-events: none;
+  }
+
+  button, select, input[type=text] {
+    font: inherit; color: var(--text); background: var(--surface-2);
+    border: 1px solid var(--border); border-radius: 10px; min-height: 44px; padding: 0 14px;
+  }
+  button { cursor: pointer; }
+  button.primary { background: var(--accent); color: #111; border-color: transparent; font-weight: 600; }
+  button:active { transform: scale(.98); }
+  button:disabled { opacity: .5; }
+
+  .segmented { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 4px; }
+  .segmented button { border: 0; background: transparent; min-height: 36px; color: var(--muted); }
+  .segmented button[aria-pressed=true] { background: var(--surface-2); color: var(--text); }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; }
+  .graph { width: 100%; height: 72px; display: block; }
+  .output {
+    font: 600 26px/1.3 ui-monospace, "SF Mono", Menlo, monospace; min-height: 2.6em;
+    word-break: break-word; white-space: pre-wrap;
+  }
+  .output:empty::before { content: "Decoded text appears here"; color: var(--muted); font-weight: 400; font-size: 18px; }
+  .morse { font: 14px/1.4 ui-monospace, "SF Mono", Menlo, monospace; color: var(--muted);
+    word-break: break-all; margin-top: 6px; max-height: 4.2em; overflow: hidden; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .row > * { flex: 1 1 auto; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
+  .stat b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; }
+  .stat span { font-size: 12px; color: var(--muted); }
+
+  details { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+  summary { padding: 12px; cursor: pointer; font-weight: 600; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: "›"; float: right; color: var(--muted); transition: transform .2s; }
+  details[open] summary::after { transform: rotate(90deg); }
+  .details-body { padding: 0 12px 12px; display: grid; gap: 12px; }
+  label { display: grid; gap: 6px; font-size: 14px; color: var(--muted); }
+  label output { color: var(--text); }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .note { font-size: 13px; color: var(--muted); margin: 0; }
+  .error { color: var(--danger); font-size: 14px; }
+
+  .install { display: flex; gap: 10px; align-items: center; }
+  .install p { margin: 0; flex: 1; font-size: 14px; color: var(--muted); }
+  .install b { color: var(--text); }
+  .install .x { flex: 0 0 auto; min-height: 36px; padding: 0 10px; background: transparent; border: 0; color: var(--muted); }
+
+  #flasher { position: fixed; inset: 0; z-index: 10; background: #000; display: none;
+    color: #555; font-size: 13px; align-items: flex-end; justify-content: center; padding-bottom: 40px; }
+  #flasher.show { display: flex; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Morse Flash Reader</h1>
+    <span id="status" class="pill">Idle</span>
+  </header>
+
+  <div class="card install" id="installCard" hidden>
+    <p id="installText"></p>
+    <button class="primary" id="installBtn" hidden>Install</button>
+    <button class="x" id="installDismiss" aria-label="Dismiss">✕</button>
+  </div>
+
+  <div class="viewer" id="viewer">
+    <video id="video" playsinline muted autoplay></video>
+    <canvas id="overlay" class="overlay"></canvas>
+    <div class="start" id="startPane">
+      <div>
+        <button class="primary" id="startBtn">Start camera</button>
+        <p>Point the rear camera at the flashing light. Tap the light on screen to lock onto it.</p>
+        <p id="camError" class="error" hidden></p>
+      </div>
+    </div>
+    <div class="hint" id="hint" hidden></div>
+  </div>
+
+  <div class="segmented" role="group" aria-label="Light tracking">
+    <button data-mode="auto" aria-pressed="true">Auto</button>
+    <button data-mode="tap" aria-pressed="false">Tap to lock</button>
+    <button data-mode="peak" aria-pressed="false">Brightest</button>
+  </div>
+
+  <div class="card">
+    <canvas id="graph" class="graph" aria-label="Brightness over the last 8 seconds"></canvas>
+  </div>
+
+  <div class="card">
+    <div id="output" class="output" aria-live="polite"></div>
+    <div id="morse" class="morse"></div>
+  </div>
+
+  <div class="row">
+    <button id="copyBtn">Copy text</button>
+    <button id="clearBtn">Clear</button>
+    <button id="stopBtn" disabled>Stop</button>
+  </div>
+
+  <div class="card stats">
+    <div class="stat"><b id="wpmStat">–</b><span>WPM</span></div>
+    <div class="stat"><b id="fpsStat">–</b><span>frames/s</span></div>
+    <div class="stat"><b id="contrastStat">–</b><span>contrast</span></div>
+  </div>
+
+  <details>
+    <summary>Settings</summary>
+    <div class="details-body">
+      <label>Sending speed
+        <select id="wpmSel">
+          <option value="0" selected>Auto-detect</option>
+          <option value="3">3 WPM (slow hand signalling)</option>
+          <option value="5">5 WPM</option>
+          <option value="8">8 WPM</option>
+          <option value="10">10 WPM</option>
+          <option value="13">13 WPM</option>
+          <option value="15">15 WPM</option>
+          <option value="20">20 WPM</option>
+        </select>
+      </label>
+      <label>Minimum flash contrast: <output id="contrastOut">12</output>
+        <input type="range" id="contrastRange" min="4" max="60" step="1" value="12">
+      </label>
+      <label>Ignore blips shorter than: <output id="minRunOut">0 ms</output>
+        <input type="range" id="minRunRange" min="0" max="120" step="10" value="0">
+      </label>
+      <p class="note">Speeds above ~15 WPM need a steady 30+ fps camera. Hold the phone still or use “Brightest” mode at night when the light is the brightest thing in view.</p>
+    </div>
+  </details>
+
+  <details>
+    <summary>Send a test message (flashes this screen)</summary>
+    <div class="details-body">
+      <input type="text" id="sendText" value="SOS" aria-label="Message to send" autocapitalize="characters">
+      <label>Speed: <output id="sendWpmOut">8 WPM</output>
+        <input type="range" id="sendWpm" min="3" max="20" step="1" value="8">
+      </label>
+      <div id="sendMorse" class="morse"></div>
+      <button class="primary" id="sendBtn">Flash screen</button>
+      <p class="note">Turn screen brightness up and point this phone at another phone running this page. Tap anywhere to stop.</p>
+    </div>
+  </details>
+</main>
+
+<div id="flasher" role="button" aria-label="Stop flashing">tap to stop</div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

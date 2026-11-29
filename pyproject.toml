@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "morse-flash"
+version = "0.1.0"
+description = "Detect flashing lights in video and decode Morse code"
+requires-python = ">=3.9"
+dependencies = ["numpy", "opencv-python-headless"]
+
+[project.scripts]
+morse-flash = "morse_flash.cli:main"
+
+[tool.setuptools]
+packages = ["morse_flash"]
