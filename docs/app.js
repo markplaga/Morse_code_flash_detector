@@ -62,12 +62,26 @@ async function startCamera() {
   emaMean = new Float32Array(W * H);
   emaSq = new Float32Array(W * H);
   roi = null; varFrames = 0;
+  resetSession();
 
   $("startPane").hidden = true;
   $("stopBtn").disabled = false;
   running = true;
   requestWakeLock();
-  scheduleFrame();
+  scheduleFrame(++loopId);
+}
+
+/** Start decoding from scratch: clears text and every time-based state. */
+function resetSession() {
+  det.reset();
+  history.length = 0;
+  recent.length = 0;
+  frameTimes = [];
+  t0 = null;
+  lastUiUpdate = -Infinity;
+  lastRelocate = -Infinity;
+  outputEl.textContent = "";
+  morseEl.textContent = "";
 }
 
 function showCamError(msg) {
@@ -77,6 +91,7 @@ function showCamError(msg) {
 
 function stopCamera() {
   running = false;
+  loopId++; // invalidate any frame callback still pending for the old stream
   stream?.getTracks().forEach((t) => t.stop());
   stream = null;
   video.srcObject = null;
@@ -94,18 +109,21 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && running) requestWakeLock();
 });
 
-function scheduleFrame() {
-  if (!running) return;
-  if (video.requestVideoFrameCallback) video.requestVideoFrameCallback((now) => onFrame(now));
-  else requestAnimationFrame((now) => onFrame(now));
+// Each camera session gets its own loop id, so a callback left over from a
+// previous session can never start a second processing loop.
+let loopId = 0;
+function scheduleFrame(id) {
+  if (!running || id !== loopId) return;
+  if (video.requestVideoFrameCallback) video.requestVideoFrameCallback((now) => onFrame(now, id));
+  else requestAnimationFrame((now) => onFrame(now, id));
 }
 
 // ------------------------------------------------------------------ per frame
 
-function onFrame(nowMs) {
-  if (!running) return;
+function onFrame(nowMs, id) {
+  if (!running || id !== loopId) return;
   try { processFrame(nowMs / 1000); } catch (e) { console.error(e); }
-  scheduleFrame();
+  scheduleFrame(id);
 }
 
 function processFrame(now) {
@@ -296,11 +314,15 @@ function showHint(msg) { hintEl.textContent = msg; hintEl.hidden = false; }
 
 // ------------------------------------------------------------------ controls
 
-$("startBtn").addEventListener("click", startCamera);
+$("startBtn").addEventListener("click", async () => {
+  const btn = $("startBtn");
+  if (btn.disabled) return;
+  btn.disabled = true; // ignore double taps while the camera starts
+  try { await startCamera(); } finally { btn.disabled = false; }
+});
 $("stopBtn").addEventListener("click", stopCamera);
 $("clearBtn").addEventListener("click", () => {
-  det.reset(); history.length = 0; recent.length = 0; t0 = null;
-  outputEl.textContent = ""; morseEl.textContent = "";
+  resetSession();
 });
 $("copyBtn").addEventListener("click", async () => {
   try {
