@@ -53,7 +53,14 @@ use **Disconnect** and connect again with the new token.
 
 Do not call `sync.save` from inside `onRemote`; that would push the same data back.
 
-By default the newest change wins. For lists that can be edited on several devices
+**First connection.** When a device syncs an app for the first time: if the hub has
+nothing for that app yet, the device's current settings are uploaded unchanged. If the
+hub already has settings from another device, the hub's copy wins on this device
+(merging apps get `joining: true` and keep the hub's version of anything both copies
+have). "First time" is per app and per device, so it also applies when an app picks up
+a token that was entered in another app on the same site.
+
+After that, by default the newest change wins. For lists that can be edited on several devices
 (saved items, presets), pass `merge(local, remote)` to combine the two copies instead;
 see the Air Strings app for an example that merges saved layouts by name and keeps
 deletions as timestamped tombstones.

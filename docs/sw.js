@@ -1,6 +1,6 @@
 // Offline support: cache the app shell; serve cached files, refresh in background.
 // Bump VERSION whenever files change so installed apps pick up the update.
-const VERSION = "v4";
+const VERSION = "v5";
 const CACHE = `morse-reader-${VERSION}`;
 const ASSETS = [
   "./",
