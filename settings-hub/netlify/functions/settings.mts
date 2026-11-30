@@ -92,17 +92,32 @@ export default async (req: Request) => {
     case "PUT": {
       const text = await req.text();
       if (text.length > MAX_BYTES) return json({ error: `body over ${MAX_BYTES} bytes` }, 413);
-      let body: { data?: unknown; updatedAt?: unknown };
+      let body: { data?: unknown; updatedAt?: unknown; base?: unknown };
       try { body = JSON.parse(text); } catch { return json({ error: "invalid JSON" }, 400); }
       if (body.data === undefined) return json({ error: "missing 'data'" }, 400);
       const updatedAt = typeof body.updatedAt === "number" ? body.updatedAt : Date.now();
       const force = new URL(req.url).searchParams.get("force") === "1";
 
-      const current = await s.get(app, { type: "json" }) as { updatedAt: number } | null;
-      if (current && !force && current.updatedAt > updatedAt) return json({ conflict: true, ...current }, 409);
+      const entry = await s.getWithMetadata(app, { type: "json" });
+      const current = entry ? (entry.data as { updatedAt: number; savedAt: number }) : null;
+      if (current && !force) {
+        // Merging clients send `base`: the savedAt of the hub copy they last
+        // merged with. Any other save since then means they must merge again.
+        if ("base" in body ? current.savedAt !== body.base : current.updatedAt > updatedAt) {
+          return json({ conflict: true, ...current }, 409);
+        }
+      }
 
       const rec = { app, data: body.data, updatedAt, savedAt: Date.now() };
-      await s.setJSON(app, rec, { metadata: { updatedAt } });
+      // Compare-and-set, so two devices saving at the same moment can't both win.
+      const { modified } = await s.setJSON(app, rec, {
+        metadata: { updatedAt },
+        ...(force ? {} : entry?.etag ? { onlyIfMatch: entry.etag } : { onlyIfNew: true }),
+      });
+      if (!modified) {
+        const latest = await s.get(app, { type: "json" });
+        return json({ conflict: true, ...latest }, 409);
+      }
       return json(rec);
     }
     case "DELETE":

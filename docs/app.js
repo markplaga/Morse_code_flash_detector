@@ -1,5 +1,6 @@
 import { FlashDetector, encode } from "./decoder.js";
-import { createSettingsSync } from "./settings-sync.js";
+import "./settings-sync.js";
+const { createSettingsSync } = globalThis.SettingsSync;
 
 const SETTINGS_HUB = "https://markplaga-settings-hub.netlify.app";
 

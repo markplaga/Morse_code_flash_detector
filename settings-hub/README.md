@@ -39,8 +39,8 @@ use **Disconnect** and connect again with the new token.
 2. In the app:
 
    ```js
-   import { createSettingsSync } from "./settings-sync.js";
-   const sync = createSettingsSync({ app: "my-app", hub: "https://markplaga-settings-hub.netlify.app" });
+   // <script src="settings-sync.js"></script>, or in a module: import "./settings-sync.js";
+   const sync = SettingsSync.createSettingsSync({ app: "my-app", hub: "https://markplaga-settings-hub.netlify.app" });
    const settings = sync.load({ theme: "dark" });                      // defaults; returns local copy instantly
    sync.onRemote((s) => { Object.assign(settings, s); updateUI(); });  // newer copy from another device
    // whenever the user changes a setting:
@@ -52,6 +52,11 @@ use **Disconnect** and connect again with the new token.
    origin (e.g. all apps under `markplaga.github.io`) shares it.
 
 Do not call `sync.save` from inside `onRemote`; that would push the same data back.
+
+By default the newest change wins. For lists that can be edited on several devices
+(saved items, presets), pass `merge(local, remote)` to combine the two copies instead;
+see the Air Strings app for an example that merges saved layouts by name and keeps
+deletions as timestamped tombstones.
 
 Don't store secrets (API keys, passwords) here: the token lives in each browser's storage.
 

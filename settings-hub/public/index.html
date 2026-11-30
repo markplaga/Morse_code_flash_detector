@@ -46,8 +46,8 @@
 <script>
   const hub = location.origin;
   document.getElementById("snippet").textContent =
-`import { createSettingsSync } from "./settings-sync.js";
-const sync = createSettingsSync({ app: "my-app", hub: "${hub}" });
+`<script src="settings-sync.js"><\/script>   // or: import "./settings-sync.js";
+const sync = SettingsSync.createSettingsSync({ app: "my-app", hub: "${hub}" });
 let settings = sync.load({ /* defaults */ });
 sync.onRemote((s) => { settings = s; /* update the UI */ });
 // whenever a setting changes:
