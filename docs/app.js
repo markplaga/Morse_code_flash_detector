@@ -404,7 +404,11 @@ $("syncConnect").addEventListener("submit", async (e) => {
   if (!input.value.trim()) return;
   const ok = await sync.setToken(input.value);
   if (ok) input.value = "";
-  else if (sync.status.state === "error") sync.clearToken(), $("syncStatus").textContent = "That token was rejected.";
+  else if (sync.status.state === "unauthorized") {
+    sync.clearToken();
+    $("syncStatus").textContent = "That token was rejected. Check it was copied exactly.";
+    $("syncStatus").dataset.state = "error";
+  }
 });
 $("syncNow").addEventListener("click", () => sync.pull());
 $("syncDisconnect").addEventListener("click", () => sync.clearToken());

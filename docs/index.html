@@ -118,7 +118,7 @@
   .sync-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
   .sync-status { font-size: 13px; color: var(--muted); }
   .sync-status[data-state=ok] { color: var(--on); }
-  .sync-status[data-state=error] { color: var(--danger); }
+  .sync-status[data-state=error], .sync-status[data-state=unauthorized] { color: var(--danger); }
   .sync-status[data-state=offline] { color: var(--warn); }
   .sync input[type=password] { font: inherit; color: var(--text); background: var(--surface-2);
     border: 1px solid var(--border); border-radius: 10px; min-height: 44px; padding: 0 14px; min-width: 0; }
