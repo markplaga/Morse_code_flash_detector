@@ -22,6 +22,9 @@ which GitHub Pages provides.
    - **Brightest** – follows the brightest pixels; good for handheld use at night.
 3. Text appears as it is decoded; speed (WPM) is detected automatically.
 4. **Send a test message** flashes the screen in Morse so you can test with a second phone.
+5. **Settings › Sync across devices**: enter your settings hub token once on each device and
+   your tracking mode, speed, contrast, blip filter and test message follow you everywhere.
+   Settings are saved under the app name `morse-flash-reader` in the [settings hub](settings-hub/README.md).
 
 ### Development
 

@@ -1,0 +1,61 @@
+# Settings Hub
+
+A small central store for the settings of web apps hosted on GitHub Pages and
+Netlify, so the same settings follow you to every device.
+
+- **Live:** https://markplaga-settings-hub.netlify.app (Netlify project `markplaga-settings-hub`)
+- **Storage:** Netlify Blobs, store `app-settings`, one JSON record per app
+- **Function:** `netlify/functions/settings.mts`
+- **Client:** `public/settings-sync.js` (also served at `/settings-sync.js`)
+
+## API
+
+Every request needs `Authorization: Bearer <SETTINGS_TOKEN>`.
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/api/settings` | Lists apps with stored settings |
+| GET | `/api/settings/:app` | Returns `{ app, data, updatedAt, savedAt }`, or 404 |
+| PUT | `/api/settings/:app` | Body `{ data, updatedAt }`; saves it. Returns 409 with the stored record if the stored copy is newer (add `?force=1` to overwrite anyway) |
+| DELETE | `/api/settings/:app` | Removes the app's settings |
+
+App names: lowercase letters, digits, `.`, `_`, `-` (up to 64). Records are capped at 256 KB.
+
+## Configuration (Netlify environment variables)
+
+| Variable | Required | Meaning |
+|---|---|---|
+| `SETTINGS_TOKEN` | yes | The shared secret every device sends |
+| `ALLOWED_ORIGINS` | no | Comma-separated origins allowed to call the API from a browser; `*` is a wildcard. Default: `https://markplaga.github.io,https://*.netlify.app,http://localhost:*,http://127.0.0.1:*` |
+
+Changing a variable takes effect on the next deploy.
+
+To rotate the token: set a new `SETTINGS_TOKEN`, redeploy, then on each device
+use **Disconnect** and connect again with the new token.
+
+## Adding sync to another app
+
+1. Copy `public/settings-sync.js` into the app (keeping a local copy means the app still works offline).
+2. In the app:
+
+   ```js
+   import { createSettingsSync } from "./settings-sync.js";
+   const sync = createSettingsSync({ app: "my-app", hub: "https://markplaga-settings-hub.netlify.app" });
+   const settings = sync.load({ theme: "dark" });                      // defaults; returns local copy instantly
+   sync.onRemote((s) => { Object.assign(settings, s); updateUI(); });  // newer copy from another device
+   // whenever the user changes a setting:
+   sync.save({ ...settings });
+   ```
+
+3. Give the user a place to enter the token once per device: `await sync.setToken(value)`.
+   It is stored under `settingsHub.token` in `localStorage`, so every app on the same
+   origin (e.g. all apps under `markplaga.github.io`) shares it.
+
+Do not call `sync.save` from inside `onRemote`; that would push the same data back.
+
+Don't store secrets (API keys, passwords) here: the token lives in each browser's storage.
+
+## Deploying
+
+Deployed as a manual (CLI/API) deploy of this folder, which uses its own `netlify.toml`.
+To deploy from Git instead, link the Netlify project to this repo with base directory `settings-hub`.

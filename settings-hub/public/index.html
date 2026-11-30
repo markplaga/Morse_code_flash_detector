@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Settings Hub</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --text:#16181d; --muted:#5f6773; --border:#dde1e7; --accent:#2563eb; --bad:#c62828; --good:#15803d; color-scheme: light dark; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0b0d10; --card:#15191f; --text:#e8ecf1; --muted:#8b95a3; --border:#2a313b; --accent:#7aa2ff; --bad:#f87171; --good:#4ade80; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 system-ui,-apple-system,sans-serif; padding:24px 16px; }
+  main { max-width:640px; margin:0 auto; display:grid; gap:16px; }
+  h1 { margin:0; font-size:22px; }
+  p { margin:0; color:var(--muted); }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px; display:grid; gap:12px; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; }
+  input { flex:1 1 220px; font:inherit; padding:10px 12px; border-radius:8px; border:1px solid var(--border); background:var(--bg); color:var(--text); min-width:0; }
+  button { font:inherit; padding:10px 16px; border-radius:8px; border:0; background:var(--accent); color:#fff; cursor:pointer; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  td, th { text-align:left; padding:6px 4px; border-bottom:1px solid var(--border); }
+  code { font-size:13px; word-break:break-all; }
+  .bad { color:var(--bad); } .good { color:var(--good); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Settings Hub</h1>
+  <p>Central storage for settings of your web apps. Apps talk to <code>/api/settings/&lt;app&gt;</code> using <code>settings-sync.js</code>.</p>
+
+  <section class="card">
+    <strong>Check your token</strong>
+    <div class="row">
+      <input id="token" type="password" placeholder="Settings token" autocomplete="current-password">
+      <button id="check">List stored apps</button>
+    </div>
+    <div id="out"></div>
+  </section>
+
+  <section class="card">
+    <strong>Add sync to an app</strong>
+    <p>Copy <a href="settings-sync.js">settings-sync.js</a> next to the app (so it works offline), then:</p>
+    <pre><code id="snippet"></code></pre>
+  </section>
+</main>
+<script>
+  const hub = location.origin;
+  document.getElementById("snippet").textContent =
+`import { createSettingsSync } from "./settings-sync.js";
+const sync = createSettingsSync({ app: "my-app", hub: "${hub}" });
+let settings = sync.load({ /* defaults */ });
+sync.onRemote((s) => { settings = s; /* update the UI */ });
+// whenever a setting changes:
+sync.save(settings);
+// once per device: sync.setToken(prompt("Settings token"))`;
+
+  const out = document.getElementById("out");
+  document.getElementById("check").addEventListener("click", async () => {
+    out.textContent = "Checking…"; out.className = "";
+    try {
+      const res = await fetch("/api/settings", { headers: { Authorization: "Bearer " + document.getElementById("token").value.trim() } });
+      const body = await res.json();
+      if (!res.ok) { out.textContent = body.error || res.status; out.className = "bad"; return; }
+      if (!body.apps.length) { out.textContent = "Token OK. No apps have saved settings yet."; out.className = "good"; return; }
+      const t = document.createElement("table");
+      t.innerHTML = "<tr><th>App</th><th>Last changed</th></tr>";
+      for (const a of body.apps) {
+        const tr = t.insertRow();
+        tr.insertCell().textContent = a.app;
+        tr.insertCell().textContent = a.updatedAt ? new Date(a.updatedAt).toLocaleString() : "–";
+      }
+      out.replaceChildren(t);
+    } catch (e) { out.textContent = String(e); out.className = "bad"; }
+  });
+</script>
+</body>
+</html>

@@ -1,4 +1,7 @@
 import { FlashDetector, encode } from "./decoder.js";
+import { createSettingsSync } from "./settings-sync.js";
+
+const SETTINGS_HUB = "https://markplaga-settings-hub.netlify.app";
 
 const $ = (id) => document.getElementById(id);
 const video = $("video"), overlay = $("overlay"), graph = $("graph");
@@ -8,7 +11,10 @@ const statusEl = $("status"), outputEl = $("output"), morseEl = $("morse"), hint
 const SAMPLE_W = 320;
 const GRAPH_SECONDS = 8;
 
-const settings = { mode: "auto", wpm: 0, minContrast: 12, minRun: 0 };
+const DEFAULT_SETTINGS = { mode: "auto", wpm: 0, minContrast: 12, minRun: 0, sendText: "SOS", sendWpm: 8 };
+const sync = createSettingsSync({ app: "morse-flash-reader", hub: SETTINGS_HUB, defaults: DEFAULT_SETTINGS });
+const settings = sync.load();
+const saveSettings = () => sync.save({ ...settings });
 const det = new FlashDetector({ minContrast: settings.minContrast });
 
 let stream = null, running = false, wakeLock = null;
@@ -336,7 +342,7 @@ function flashButton(btn, label) {
 }
 
 document.querySelectorAll(".segmented button").forEach((b) =>
-  b.addEventListener("click", () => setMode(b.dataset.mode)));
+  b.addEventListener("click", () => { setMode(b.dataset.mode); saveSettings(); }));
 function setMode(mode) {
   settings.mode = mode;
   document.querySelectorAll(".segmented button").forEach((b) =>
@@ -354,15 +360,53 @@ overlay.addEventListener("pointerdown", (e) => {
   setMode("tap");
 });
 
-$("wpmSel").addEventListener("change", (e) => (settings.wpm = Number(e.target.value)));
+$("wpmSel").addEventListener("change", (e) => { settings.wpm = Number(e.target.value); saveSettings(); });
 $("contrastRange").addEventListener("input", (e) => {
   settings.minContrast = Number(e.target.value);
   $("contrastOut").textContent = e.target.value;
+  saveSettings();
 });
 $("minRunRange").addEventListener("input", (e) => {
   settings.minRun = Number(e.target.value);
   $("minRunOut").textContent = `${e.target.value} ms`;
+  saveSettings();
 });
+
+/** Push the current settings into every control (on load and when another device changes them). */
+function applySettingsToUI() {
+  const wpmSel = $("wpmSel");
+  wpmSel.value = String(settings.wpm);
+  if (wpmSel.value !== String(settings.wpm)) { settings.wpm = 0; wpmSel.value = "0"; }
+  $("contrastRange").value = settings.minContrast;
+  $("contrastOut").textContent = settings.minContrast;
+  $("minRunRange").value = settings.minRun;
+  $("minRunOut").textContent = `${settings.minRun} ms`;
+  $("sendText").value = settings.sendText;
+  $("sendWpm").value = settings.sendWpm;
+  setMode(settings.mode);
+  updateSendPreview();
+}
+
+// ------------------------------------------------------------------ settings sync
+
+sync.onRemote((remote) => { Object.assign(settings, remote); applySettingsToUI(); });
+sync.onStatus(({ state, message }) => {
+  $("syncStatus").textContent = message;
+  $("syncStatus").dataset.state = state;
+  const connected = sync.hasToken();
+  $("syncConnect").hidden = connected;
+  $("syncConnected").hidden = !connected;
+});
+$("syncConnect").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const input = $("syncToken");
+  if (!input.value.trim()) return;
+  const ok = await sync.setToken(input.value);
+  if (ok) input.value = "";
+  else if (sync.status.state === "error") sync.clearToken(), $("syncStatus").textContent = "That token was rejected.";
+});
+$("syncNow").addEventListener("click", () => sync.pull());
+$("syncDisconnect").addEventListener("click", () => sync.clearToken());
 
 // ------------------------------------------------------------------ sender
 
@@ -373,9 +417,9 @@ function updateSendPreview() {
   $("sendMorse").textContent = encode($("sendText").value) || "–";
   $("sendWpmOut").textContent = `${$("sendWpm").value} WPM`;
 }
-$("sendText").addEventListener("input", updateSendPreview);
-$("sendWpm").addEventListener("input", updateSendPreview);
-updateSendPreview();
+$("sendText").addEventListener("input", () => { settings.sendText = $("sendText").value; updateSendPreview(); saveSettings(); });
+$("sendWpm").addEventListener("input", () => { settings.sendWpm = Number($("sendWpm").value); updateSendPreview(); saveSettings(); });
+applySettingsToUI();
 
 function sendSchedule(text, wpm) {
   const unit = 1200 / wpm, out = [];

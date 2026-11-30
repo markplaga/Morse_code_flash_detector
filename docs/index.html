@@ -114,6 +114,15 @@
   .install b { color: var(--text); }
   .install .x { flex: 0 0 auto; min-height: 36px; padding: 0 10px; background: transparent; border: 0; color: var(--muted); }
 
+  .sync { display: grid; gap: 8px; border-top: 1px solid var(--border); padding-top: 12px; }
+  .sync-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .sync-status { font-size: 13px; color: var(--muted); }
+  .sync-status[data-state=ok] { color: var(--on); }
+  .sync-status[data-state=error] { color: var(--danger); }
+  .sync-status[data-state=offline] { color: var(--warn); }
+  .sync input[type=password] { font: inherit; color: var(--text); background: var(--surface-2);
+    border: 1px solid var(--border); border-radius: 10px; min-height: 44px; padding: 0 14px; min-width: 0; }
+
   #flasher { position: fixed; inset: 0; z-index: 10; background: #000; display: none;
     color: #555; font-size: 13px; align-items: flex-end; justify-content: center; padding-bottom: 40px; }
   #flasher.show { display: flex; }
@@ -194,6 +203,22 @@
         <input type="range" id="minRunRange" min="0" max="120" step="10" value="0">
       </label>
       <p class="note">Speeds above ~15 WPM need a steady 30+ fps camera. Hold the phone still or use “Brightest” mode at night when the light is the brightest thing in view.</p>
+
+      <div class="sync">
+        <div class="sync-head">
+          <strong>Sync across devices</strong>
+          <span id="syncStatus" class="sync-status">Not connected</span>
+        </div>
+        <form id="syncConnect" class="row">
+          <input type="password" id="syncToken" placeholder="Settings hub token" autocomplete="current-password" aria-label="Settings hub token">
+          <button type="submit">Connect</button>
+        </form>
+        <div id="syncConnected" class="row" hidden>
+          <button id="syncNow" type="button">Sync now</button>
+          <button id="syncDisconnect" type="button">Disconnect this device</button>
+        </div>
+        <p class="note">Settings are saved on this device and, once connected, to your settings hub so your other devices get them too.</p>
+      </div>
     </div>
   </details>
 
