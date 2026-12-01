@@ -107,6 +107,7 @@
   label output { color: var(--text); }
   input[type=range] { width: 100%; accent-color: var(--accent); }
   .note { font-size: 13px; color: var(--muted); margin: 0; }
+  a.note { color: var(--accent); text-decoration: none; }
   .error { color: var(--danger); font-size: 14px; }
 
   .install { display: flex; gap: 10px; align-items: center; }
@@ -217,6 +218,7 @@
           <button id="syncNow" type="button">Sync now</button>
           <button id="syncDisconnect" type="button">Disconnect this device</button>
         </div>
+        <a id="syncHistory" class="note" target="_blank" rel="noopener" hidden>Version history (last 5 saves) ›</a>
         <p class="note">Settings are saved on this device and, once connected, to your settings hub so your other devices get them too.</p>
       </div>
     </div>

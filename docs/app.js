@@ -397,6 +397,7 @@ sync.onStatus(({ state, message }) => {
   const connected = sync.hasToken();
   $("syncConnect").hidden = connected;
   $("syncConnected").hidden = !connected;
+  $("syncHistory").hidden = !connected;
 });
 $("syncConnect").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -411,6 +412,7 @@ $("syncConnect").addEventListener("submit", async (e) => {
   }
 });
 $("syncNow").addEventListener("click", () => sync.pull());
+$("syncHistory").href = sync.historyUrl;
 $("syncDisconnect").addEventListener("click", () => sync.clearToken());
 
 // ------------------------------------------------------------------ sender

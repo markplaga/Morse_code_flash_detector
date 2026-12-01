@@ -6,72 +6,443 @@
 <meta name="robots" content="noindex">
 <title>Settings Hub</title>
 <style>
-  :root { --bg:#f6f7f9; --card:#fff; --text:#16181d; --muted:#5f6773; --border:#dde1e7; --accent:#2563eb; --bad:#c62828; --good:#15803d; color-scheme: light dark; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#0b0d10; --card:#15191f; --text:#e8ecf1; --muted:#8b95a3; --border:#2a313b; --accent:#7aa2ff; --bad:#f87171; --good:#4ade80; } }
+  :root {
+    --bg: #f5f6f8; --card: #ffffff; --card-2: #f0f2f5; --text: #16181d; --muted: #5f6773; --border: #dde1e7;
+    --accent: #2457d6; --accent-text: #ffffff; --bad: #c62828; --good: #157a3a; --add: #157a3a; --del: #b4232a;
+    --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0d0f13; --card: #161a20; --card-2: #1e232b; --text: #e8ecf1; --muted: #939cab; --border: #2b323c;
+      --accent: #7ea2ff; --accent-text: #0d0f13; --bad: #f87171; --good: #4ade80; --add: #4ade80; --del: #f87171;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0d0f13; --card: #161a20; --card-2: #1e232b; --text: #e8ecf1; --muted: #939cab; --border: #2b323c;
+    --accent: #7ea2ff; --accent-text: #0d0f13; --bad: #f87171; --good: #4ade80; --add: #4ade80; --del: #f87171;
+  }
   * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 system-ui,-apple-system,sans-serif; padding:24px 16px; }
-  main { max-width:640px; margin:0 auto; display:grid; gap:16px; }
-  h1 { margin:0; font-size:22px; }
-  p { margin:0; color:var(--muted); }
-  .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px; display:grid; gap:12px; }
-  .row { display:flex; gap:8px; flex-wrap:wrap; }
-  input { flex:1 1 220px; font:inherit; padding:10px 12px; border-radius:8px; border:1px solid var(--border); background:var(--bg); color:var(--text); min-width:0; }
-  button { font:inherit; padding:10px 16px; border-radius:8px; border:0; background:var(--accent); color:#fff; cursor:pointer; }
-  table { width:100%; border-collapse:collapse; font-size:14px; }
-  td, th { text-align:left; padding:6px 4px; border-bottom:1px solid var(--border); }
-  code { font-size:13px; word-break:break-all; }
-  .bad { color:var(--bad); } .good { color:var(--good); }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; padding: 24px 16px 48px; }
+  main { max-width: 720px; margin: 0 auto; display: grid; gap: 16px; }
+  header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  h1 { margin: 0; font-size: 22px; }
+  h2 { margin: 0; font-size: 17px; }
+  p { margin: 0; }
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; display: grid; gap: 12px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  input { flex: 1 1 220px; min-width: 0; font: inherit; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); }
+  button { font: inherit; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--card-2); color: var(--text); cursor: pointer; }
+  button.primary { background: var(--accent); color: var(--accent-text); border-color: transparent; font-weight: 600; }
+  button.link { background: none; border: 0; padding: 0; color: var(--accent); }
+  button:disabled { opacity: .55; cursor: default; }
+  .apps { display: flex; gap: 8px; flex-wrap: wrap; }
+  .apps button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); border-color: transparent; }
+  .timeline { display: grid; gap: 12px; }
+  .version { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; display: grid; gap: 8px; }
+  .version.current { border-color: var(--accent); }
+  .vhead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .vtitle { font-weight: 600; }
+  .badge { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--card-2); color: var(--muted); border: 1px solid var(--border); white-space: nowrap; }
+  .badge.now { color: var(--accent); border-color: var(--accent); }
+  ul.changes { margin: 0; padding-left: 18px; display: grid; gap: 2px; }
+  ul.changes li::marker { color: var(--muted); }
+  li.add::marker { content: "+  "; color: var(--add); font-weight: 700; }
+  li.del::marker { content: "−  "; color: var(--del); font-weight: 700; }
+  .confirm { background: var(--card-2); border-radius: 10px; padding: 12px; display: grid; gap: 10px; }
+  .error { color: var(--bad); }
+  .ok { color: var(--good); }
+  pre { margin: 0; white-space: pre-wrap; word-break: break-all; font-size: 12.5px; }
+  code { font-size: 13px; word-break: break-all; }
 </style>
 </head>
 <body>
 <main>
-  <h1>Settings Hub</h1>
-  <p>Central storage for settings of your web apps. Apps talk to <code>/api/settings/&lt;app&gt;</code> using <code>settings-sync.js</code>.</p>
+  <header>
+    <h1>Settings Hub</h1>
+    <button id="forget" class="link small" hidden>Forget token on this device</button>
+  </header>
 
-  <section class="card">
-    <strong>Check your token</strong>
-    <div class="row">
-      <input id="token" type="password" placeholder="Settings token" autocomplete="current-password">
-      <button id="check">List stored apps</button>
+  <section class="card" id="tokenCard" hidden>
+    <h2>Enter your settings token</h2>
+    <form id="tokenForm" class="row">
+      <input id="token" type="password" placeholder="Settings token" autocomplete="current-password" aria-label="Settings token">
+      <button class="primary" type="submit">Open</button>
+    </form>
+    <p id="tokenMsg" class="small muted">The token is remembered on this device for this page.</p>
+  </section>
+
+  <section class="card" id="appsCard" hidden>
+    <h2>Apps</h2>
+    <div class="apps" id="apps"></div>
+    <p id="appsMsg" class="small muted"></p>
+  </section>
+
+  <section id="historySection" hidden>
+    <div class="card" style="margin-bottom:12px">
+      <h2 id="historyTitle">Version history</h2>
+      <p class="small muted">The current settings and the 5 versions before them. Each entry lists what that save changed compared with the version before it.</p>
     </div>
-    <div id="out"></div>
+    <div class="timeline" id="timeline"></div>
   </section>
 
   <section class="card">
-    <strong>Add sync to an app</strong>
-    <p>Copy <a href="settings-sync.js">settings-sync.js</a> next to the app (so it works offline), then:</p>
+    <h2>Add sync to an app</h2>
+    <p class="muted small">Copy <a href="settings-sync.js">settings-sync.js</a> next to the app (so it works offline), then:</p>
     <pre><code id="snippet"></code></pre>
   </section>
 </main>
+
 <script>
-  const hub = location.origin;
-  document.getElementById("snippet").textContent =
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const TOKEN_KEY = "hubToken";
+  const ls = {
+    get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+    del(k) { try { localStorage.removeItem(k); } catch {} },
+  };
+
+  $("snippet").textContent =
 `<script src="settings-sync.js"><\/script>   // or: import "./settings-sync.js";
-const sync = SettingsSync.createSettingsSync({ app: "my-app", hub: "${hub}" });
+const sync = SettingsSync.createSettingsSync({ app: "my-app", hub: "${location.origin}" });
 let settings = sync.load({ /* defaults */ });
 sync.onRemote((s) => { settings = s; /* update the UI */ });
 // whenever a setting changes:
 sync.save(settings);
-// once per device: sync.setToken(prompt("Settings token"))`;
+// once per device: sync.setToken(prompt("Settings token"))
+// link to this page: sync.historyUrl`;
 
-  const out = document.getElementById("out");
-  document.getElementById("check").addEventListener("click", async () => {
-    out.textContent = "Checking…"; out.className = "";
-    try {
-      const res = await fetch("/api/settings", { headers: { Authorization: "Bearer " + document.getElementById("token").value.trim() } });
-      const body = await res.json();
-      if (!res.ok) { out.textContent = body.error || res.status; out.className = "bad"; return; }
-      if (!body.apps.length) { out.textContent = "Token OK. No apps have saved settings yet."; out.className = "good"; return; }
-      const t = document.createElement("table");
-      t.innerHTML = "<tr><th>App</th><th>Last changed</th></tr>";
-      for (const a of body.apps) {
-        const tr = t.insertRow();
-        tr.insertCell().textContent = a.app;
-        tr.insertCell().textContent = a.updatedAt ? new Date(a.updatedAt).toLocaleString() : "–";
+  // ------------------------------------------------------------ describing changes
+
+  const NOTES = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
+  const APPS = {
+    "morse-flash-reader": {
+      title: "Morse Flash Reader",
+      fields: {
+        mode: { label: "Tracking mode", fmt: (v) => ({ auto: "Auto", tap: "Tap to lock", peak: "Brightest" })[v] ?? v },
+        wpm: { label: "Sending speed", fmt: (v) => (Number(v) === 0 ? "Auto-detect" : `${v} WPM`) },
+        minContrast: { label: "Minimum flash contrast" },
+        minRun: { label: "Ignore blips shorter than", fmt: (v) => `${v} ms` },
+        sendText: { label: "Test message", fmt: (v) => `“${v}”` },
+        sendWpm: { label: "Test message speed", fmt: (v) => `${v} WPM` },
+      },
+    },
+    "air-guitar": {
+      title: "Air Strings",
+      ignore: ["deleted", "chordHideAt"],
+      fields: {
+        layouts: {
+          label: "layout",
+          list: {
+            key: "name",
+            describe: (l) => `${Array.isArray(l.strings) ? l.strings.length : 0} strings`,
+            ignore: ["savedAt"],
+            fields: {
+              root: { label: "key", fmt: (n) => NOTES[n] ?? n },
+              scale: { label: "scale" },
+              strings: { label: "strings" },
+            },
+          },
+        },
+        chordHideAfter: { label: "Hide interface after placing", fmt: (v) => (v ? "on" : "off") },
+      },
+    },
+  };
+
+  const stable = (v) => JSON.stringify(v, (_, x) =>
+    x && typeof x === "object" && !Array.isArray(x)
+      ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : x);
+  const same = (a, b) => stable(a) === stable(b);
+  const isObj = (v) => v && typeof v === "object" && !Array.isArray(v);
+  const humanize = (k) => k.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").replace(/^./, (c) => c.toUpperCase());
+  const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  const show = (v) => (typeof v === "string" ? `“${v}”` : typeof v === "boolean" ? (v ? "on" : "off")
+    : v === null || v === undefined ? "nothing" : typeof v === "object" ? (Array.isArray(v) ? `${v.length} items` : "{…}") : String(v));
+  const listKey = (arr) => (Array.isArray(arr) && arr.length && arr.every(isObj)
+    ? ["name", "id", "key", "title"].find((k) => arr.every((x) => typeof x[k] === "string" || typeof x[k] === "number")) : null);
+
+  /** Changes from `a` to `b` as [{ text, kind: "add" | "del" | "change" }]. */
+  function diffData(a, b, cfg = {}, prefix = "") {
+    const out = [];
+    const ignore = new Set(cfg.ignore || []);
+    const fields = cfg.fields || {};
+    const keys = [...new Set([...Object.keys(fields), ...Object.keys(a || {}), ...Object.keys(b || {})])].filter((k) => !ignore.has(k));
+    for (const k of keys) {
+      const f = fields[k] || {};
+      const label = prefix + (f.label || humanize(k));
+      const x = a?.[k], y = b?.[k];
+      if (same(x, y)) continue;
+      const key = f.list?.key || listKey(x) || listKey(y);
+      if (key && (Array.isArray(x) || x === undefined) && (Array.isArray(y) || y === undefined)) {
+        out.push(...diffList(x || [], y || [], f.list ? label : `${label} item`, { key, ...(f.list || {}) }));
+        continue;
       }
-      out.replaceChildren(t);
-    } catch (e) { out.textContent = String(e); out.className = "bad"; }
+      if (isObj(x) && isObj(y)) { out.push(...diffData(x, y, f, `${label} › `)); continue; }
+      const fmt = f.fmt || show;
+      if (x === undefined) out.push({ kind: "add", text: `${label} set to ${fmt(y)}` });
+      else if (y === undefined) out.push({ kind: "del", text: `${label} removed (was ${fmt(x)})` });
+      else if (Array.isArray(x) && Array.isArray(y) && x.length === y.length) out.push({ kind: "change", text: `${label} edited` });
+      else out.push({ kind: "change", text: `${label}: ${fmt(x)} → ${fmt(y)}` });
+    }
+    return out;
+  }
+
+  function diffList(a, b, label, lc) {
+    const out = [];
+    const id = (item) => String(item[lc.key]).toLowerCase();
+    const before = new Map(a.filter(isObj).map((i) => [id(i), i]));
+    const after = new Map(b.filter(isObj).map((i) => [id(i), i]));
+    const describe = (i) => (lc.describe ? ` (${lc.describe(i)})` : "");
+    for (const [k, i] of after) if (!before.has(k)) out.push({ kind: "add", text: `Added ${label} “${i[lc.key]}”${describe(i)}` });
+    for (const [k, i] of before) if (!after.has(k)) out.push({ kind: "del", text: `Removed ${label} “${i[lc.key]}”` });
+    for (const [k, y] of after) {
+      const x = before.get(k);
+      if (!x || same(x, y)) continue;
+      const ignore = new Set([lc.key, ...(lc.ignore || [])]);
+      const parts = [];
+      for (const f of new Set([...Object.keys(x), ...Object.keys(y)])) {
+        if (ignore.has(f) || same(x[f], y[f])) continue;
+        const fc = lc.fields?.[f] || {};
+        const fl = fc.label || humanize(f).toLowerCase();
+        const fmt = fc.fmt || show;
+        if (Array.isArray(x[f]) && Array.isArray(y[f])) {
+          parts.push(x[f].length === y[f].length ? `${fl} moved or retuned` : `${fl} ${x[f].length} → ${y[f].length}`);
+        } else parts.push(`${fl} ${fmt(x[f])} → ${fmt(y[f])}`);
+      }
+      const renamed = x[lc.key] !== y[lc.key] ? ` (renamed from “${x[lc.key]}”)` : "";
+      if (parts.length || renamed) out.push({ kind: "change", text: `Changed ${label} “${y[lc.key]}”${renamed}${parts.length ? ": " + parts.join(", ") : ""}` });
+      else out.push({ kind: "change", text: `Re-saved ${label} “${y[lc.key]}” without changes` });
+    }
+    return out;
+  }
+
+  function changeList(changes, limit) {
+    const ul = document.createElement("ul");
+    ul.className = "changes";
+    for (const c of changes.slice(0, limit ?? changes.length)) {
+      const li = document.createElement("li");
+      li.className = c.kind === "change" ? "" : c.kind;
+      li.textContent = c.text;
+      ul.append(li);
+    }
+    return ul;
+  }
+
+  // ------------------------------------------------------------ API
+
+  let token = null;
+  async function api(path, opts = {}) {
+    const res = await fetch("/api/settings" + path, {
+      ...opts,
+      headers: { Authorization: "Bearer " + token, ...(opts.body ? { "Content-Type": "application/json" } : {}) },
+      cache: "no-store",
+    });
+    let body = null;
+    try { body = await res.json(); } catch {}
+    if (!res.ok) throw Object.assign(new Error(body?.error || `Error ${res.status}`), { status: res.status });
+    return body;
+  }
+
+  // ------------------------------------------------------------ token
+
+  const m = /(?:^#|&)settings-token=([^&]+)/.exec(location.hash);
+  if (m) {
+    ls.set(TOKEN_KEY, decodeURIComponent(m[1]).trim());
+    history.replaceState(null, "", location.pathname + location.search +
+      location.hash.replace(/(^#|&)settings-token=[^&]+/, "$1").replace(/^#&/, "#").replace(/^#$/, ""));
+  }
+  const appFromHash = () => /(?:^#|&)app=([^&]+)/.exec(location.hash)?.[1];
+
+  $("tokenForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const v = $("token").value.trim();
+    if (!v) return;
+    token = v;
+    openHub(true);
   });
+  $("forget").addEventListener("click", () => {
+    ls.del(TOKEN_KEY);
+    token = null;
+    $("forget").hidden = true;
+    $("appsCard").hidden = $("historySection").hidden = true;
+    $("tokenCard").hidden = false;
+  });
+
+  // ------------------------------------------------------------ apps
+
+  let selected = null;
+  async function openHub(fromForm) {
+    $("tokenMsg").className = "small muted";
+    try {
+      const { apps } = await api("");
+      if (fromForm) { ls.set(TOKEN_KEY, token); $("token").value = ""; }
+      $("tokenCard").hidden = true;
+      $("forget").hidden = false;
+      $("appsCard").hidden = false;
+      const box = $("apps");
+      box.replaceChildren();
+      apps.sort((x, y) => (APPS[x.app]?.title || x.app).localeCompare(APPS[y.app]?.title || y.app));
+      for (const a of apps) {
+        const b = document.createElement("button");
+        b.textContent = (APPS[a.app]?.title || a.app) + (a.deleted ? " (deleted)" : "");
+        b.dataset.app = a.app;
+        b.addEventListener("click", () => selectApp(a.app));
+        box.append(b);
+      }
+      $("appsMsg").textContent = apps.length ? "" : "No app has saved settings yet.";
+      const want = appFromHash();
+      if (want && apps.some((a) => a.app === want)) selectApp(want);
+      else if (apps.length === 1) selectApp(apps[0].app);
+    } catch (err) {
+      token = null;
+      $("tokenCard").hidden = false;
+      $("tokenMsg").textContent = err.status === 401 ? "That token was rejected. Check it was copied exactly." : err.message;
+      $("tokenMsg").className = "small error";
+    }
+  }
+
+  async function selectApp(app) {
+    selected = app;
+    for (const b of $("apps").children) b.setAttribute("aria-pressed", String(b.dataset.app === app));
+    history.replaceState(null, "", "#app=" + encodeURIComponent(app));
+    $("historySection").hidden = false;
+    $("historyTitle").textContent = `${APPS[app]?.title || app}: version history`;
+    $("timeline").replaceChildren(Object.assign(document.createElement("p"), { className: "muted", textContent: "Loading…" }));
+    try {
+      renderHistory(app, await api("/" + encodeURIComponent(app) + "/history"));
+    } catch (err) {
+      $("timeline").replaceChildren(Object.assign(document.createElement("p"), { className: "error", textContent: err.message }));
+    }
+  }
+
+  // ------------------------------------------------------------ history
+
+  const fmtTime = (ms) => new Date(ms).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+  function ago(ms) {
+    const s = Math.round((Date.now() - ms) / 1000);
+    if (s < 60) return "just now";
+    const mins = Math.round(s / 60); if (mins < 60) return `${mins} min ago`;
+    const h = Math.round(mins / 60); if (h < 24) return `${h} hour${h > 1 ? "s" : ""} ago`;
+    const d = Math.round(h / 24); return `${d} day${d > 1 ? "s" : ""} ago`;
+  }
+
+  function renderHistory(app, { current, versions }) {
+    const cfg = APPS[app] || {};
+    const tl = $("timeline");
+    tl.replaceChildren();
+    const entries = [...(current ? [{ ...current, isCurrent: true }] : []), ...versions];
+    if (!current) {
+      const p = document.createElement("div");
+      p.className = "version";
+      p.innerHTML = `<div class="vtitle">No current settings</div><p class="small muted">This app's settings were deleted. Restore a version below to bring them back.</p>`;
+      tl.append(p);
+    }
+    entries.forEach((v, i) => {
+      const older = entries[i + 1];
+      const card = document.createElement("article");
+      card.className = "version" + (v.isCurrent ? " current" : "");
+
+      const head = document.createElement("div");
+      head.className = "vhead";
+      const title = document.createElement("div");
+      title.className = "vtitle";
+      title.textContent = `${ago(v.savedAt)} · ${v.device || "Unknown device"}`;
+      title.title = fmtTime(v.savedAt);
+      const badge = document.createElement("span");
+      badge.className = "badge" + (v.isCurrent ? " now" : "");
+      badge.textContent = v.isCurrent ? "Current" : `Version ${i + (current ? 0 : 1)} back`;
+      head.append(title, badge);
+      card.append(head);
+
+      const when = document.createElement("p");
+      when.className = "small muted";
+      when.textContent = fmtTime(v.savedAt) + (v.restoredFrom ? ` · restored the version saved ${fmtTime(v.restoredFrom)}` : "");
+      card.append(when);
+
+      if (older) {
+        const changes = diffData(older.data, v.data, cfg);
+        if (!changes.length) {
+          card.append(Object.assign(document.createElement("p"), { className: "small muted", textContent: "No visible changes from the version before it." }));
+        } else {
+          card.append(changeList(changes, 3));
+          if (changes.length > 3) {
+            const more = Object.assign(document.createElement("button"), { className: "link small", textContent: `Show all ${changes.length} changes` });
+            more.addEventListener("click", () => { card.querySelector("ul.changes").replaceWith(changeList(changes)); more.remove(); });
+            card.append(more);
+          }
+        }
+      } else {
+        card.append(Object.assign(document.createElement("p"), { className: "small muted", textContent: "Oldest version kept, so there's nothing earlier to compare it with." }));
+      }
+
+      if (!v.isCurrent) {
+        const actions = document.createElement("div");
+        actions.className = "row";
+        const restore = Object.assign(document.createElement("button"), { textContent: "Restore this version…" });
+        const contents = Object.assign(document.createElement("button"), { className: "link small", textContent: "Show contents" });
+        actions.append(restore, contents);
+        card.append(actions);
+
+        const raw = Object.assign(document.createElement("pre"), { hidden: true, textContent: JSON.stringify(v.data, null, 2) });
+        card.append(raw);
+        contents.addEventListener("click", () => { raw.hidden = !raw.hidden; contents.textContent = raw.hidden ? "Show contents" : "Hide contents"; });
+
+        restore.addEventListener("click", () => {
+          if (card.querySelector(".confirm")) return;
+          const box = document.createElement("div");
+          box.className = "confirm";
+          // Same change list, worded as what restoring will do.
+          const changes = diffData(current?.data, v.data, cfg).map((c) => ({ ...c, text: c.text
+            .replace(/^Added /, "Add ").replace(/^Removed /, "Remove ").replace(/^Changed /, "Change ")
+            .replace(/^Re-saved (.*) without changes$/, "Restore the earlier save of $1")
+            .replace(/^(?!Add |Remove |Change |Restore )(.*): (.*) → (.*)$/, "Set $1 from $2 to $3")
+            .replace(/^(.*) set to (.*)$/, "Set $1 to $2").replace(/^(.*) removed \(was (.*)\)$/, "Clear $1 (now $2)")
+            .replace(/^(Set|Clear) (\S)/, (_, verb, c) => `${verb} ${c.toLowerCase()}`) }));
+          box.append(Object.assign(document.createElement("strong"), { textContent: changes.length ? "Restoring this version will:" : "This version matches the current settings." }));
+          if (changes.length) box.append(changeList(changes));
+          box.append(Object.assign(document.createElement("p"), { className: "small muted",
+            textContent: "Every device switches to this version the next time it syncs. Changes a device hasn't synced yet are discarded. The current settings stay in history, so you can undo this." }));
+          const row = document.createElement("div");
+          row.className = "row";
+          const go = Object.assign(document.createElement("button"), { className: "primary", textContent: "Restore" });
+          const cancel = Object.assign(document.createElement("button"), { textContent: "Cancel" });
+          const msg = Object.assign(document.createElement("span"), { className: "small" });
+          row.append(go, cancel, msg);
+          box.append(row);
+          actions.after(box);
+          cancel.addEventListener("click", () => box.remove());
+          go.addEventListener("click", async () => {
+            go.disabled = cancel.disabled = true;
+            msg.className = "small muted"; msg.textContent = "Restoring…";
+            try {
+              await api("/" + encodeURIComponent(app) + "/restore", { method: "POST", body: JSON.stringify({ savedAt: v.savedAt }) });
+              await selectApp(app);
+              tl.prepend(Object.assign(document.createElement("p"), { className: "ok", textContent: "Restored. Your devices will pick it up the next time they sync." }));
+            } catch (err) {
+              msg.className = "small error"; msg.textContent = err.message;
+              go.disabled = cancel.disabled = false;
+            }
+          });
+        });
+      }
+      tl.append(card);
+    });
+  }
+
+  // ------------------------------------------------------------ start
+
+  // Following a link to another app's history in an already-open hub page.
+  window.addEventListener("hashchange", () => {
+    const want = appFromHash();
+    if (token && want && want !== selected) [...$("apps").children].some((b) => b.dataset.app === want) && selectApp(want);
+  });
+
+  token = ls.get(TOKEN_KEY);
+  if (token) openHub(false); else $("tokenCard").hidden = false;
+})();
 </script>
 </body>
 </html>

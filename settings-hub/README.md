@@ -17,9 +17,32 @@ Every request needs `Authorization: Bearer <SETTINGS_TOKEN>`.
 | GET | `/api/settings` | Lists apps with stored settings |
 | GET | `/api/settings/:app` | Returns `{ app, data, updatedAt, savedAt }`, or 404 |
 | PUT | `/api/settings/:app` | Body `{ data, updatedAt }`; saves it. Returns 409 with the stored record if the stored copy is newer (add `?force=1` to overwrite anyway) |
-| DELETE | `/api/settings/:app` | Removes the app's settings |
+| DELETE | `/api/settings/:app` | Removes the app's settings (they go into history, so they can be restored) |
+| GET | `/api/settings/:app/history` | `{ current, versions }`: the current record and up to 5 earlier ones, newest first |
+| POST | `/api/settings/:app/restore` | Body `{ savedAt }`; makes that history version current on every device |
+| DELETE | `/api/settings/:app/history` | Forgets the app's history |
+
+PUT bodies may also carry `device` (a short label such as "iPhone · Safari", shown in the history)
+and `reset` (the last restore the device has seen; see below).
 
 App names: lowercase letters, digits, `.`, `_`, `-` (up to 64). Records are capped at 256 KB.
+
+## Version history
+
+The hub page (https://markplaga-settings-hub.netlify.app, or `sync.historyUrl` for one app) shows
+each app's current settings and the 5 versions before them, with which device saved each and a
+short summary of what that save changed. "Restore this version…" first shows what restoring
+would change.
+
+- A version is kept whenever a save or delete replaces settings with different data. Saves
+  that change nothing don't use up a slot.
+- Restoring makes that version current with a new `resetAt`. Every device replaces its own
+  settings with the restored ones the next time it syncs, without merging, and any change it
+  hadn't sent yet is discarded. The hub refuses saves from devices that haven't seen the restore
+  yet, so a device can't overwrite it by accident.
+- The settings that were current before a restore go into history, so a restore can be undone.
+- Change summaries use per-app labels defined in `public/index.html` (`APPS`). Apps without an
+  entry still get summaries, using their raw setting names.
 
 ## Configuration (Netlify environment variables)
 
