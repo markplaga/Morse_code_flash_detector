@@ -90,7 +90,7 @@
 
   <section class="card">
     <h2>Add sync to an app</h2>
-    <p class="muted small">Copy <a href="settings-sync.js">settings-sync.js</a> next to the app (so it works offline), then:</p>
+    <p class="muted small">Copy <a href="settings-hub-loader.js" download>settings-hub-loader.js</a> into the app once, then follow the <a href="IMPLEMENTING.md">implementation guide</a>. The library and the sync panel load from this hub, so improvements reach every app without changing it.</p>
     <pre><code id="snippet"></code></pre>
   </section>
 </main>
@@ -106,14 +106,17 @@
   };
 
   $("snippet").textContent =
-`<script src="settings-sync.js"><\/script>   // or: import "./settings-sync.js";
-const sync = SettingsSync.createSettingsSync({ app: "my-app", hub: "${location.origin}" });
-let settings = sync.load({ /* defaults */ });
-sync.onRemote((s) => { settings = s; /* update the UI */ });
-// whenever a setting changes:
-sync.save(settings);
-// once per device: sync.setToken(prompt("Settings token"))
-// link to this page: sync.historyUrl`;
+`<script src="settings-hub-loader.js"><\/script>
+<div id="sync-panel"></div>   <!-- the standard panel goes here -->
+
+SettingsHub.use({
+  app: "my-app",
+  panel: "#sync-panel",
+  getData: () => ({ ...settings }),                       // what syncs
+  applyData: (data) => { Object.assign(settings, data); save(); render(); },
+});
+// after every change to those settings:
+SettingsHub.changed("my-app");`;
 
   // ------------------------------------------------------------ describing changes
 
@@ -151,6 +154,37 @@ sync.save(settings);
       },
     },
   };
+
+  // Apps describe their own settings (SettingsHub.use({ describe })); the
+  // wording arrives with each saved record. APPS above is only a fallback for
+  // records saved before an app sent a description.
+  function fieldFromDesc(d = {}) {
+    const f = { label: d.label };
+    if (d.values || d.unit) f.fmt = (v) => {
+      const k = String(v);
+      if (d.values && Object.prototype.hasOwnProperty.call(d.values, k)) return d.values[k];
+      return d.unit ? `${v} ${d.unit}` : show(v);
+    };
+    if (d.list) {
+      const l = d.list;
+      f.list = {
+        key: l.key || "name",
+        ignore: l.ignore,
+        describe: l.count ? (i) => `${Array.isArray(i[l.count]) ? i[l.count].length : 0} ${l.countLabel || l.count}` : undefined,
+        fields: Object.fromEntries(Object.entries(l.fields || {}).map(([k, v]) => [k, fieldFromDesc(v)])),
+      };
+    }
+    return f;
+  }
+  function cfgFor(app, current, versions) {
+    const describe = (current?.meta || versions.find((v) => v.meta)?.meta)?.describe;
+    if (!describe) return APPS[app] || {};
+    return {
+      title: describe.title,
+      ignore: describe.ignore,
+      fields: Object.fromEntries(Object.entries(describe.fields || {}).map(([k, v]) => [k, fieldFromDesc(v)])),
+    };
+  }
 
   const stable = (v) => JSON.stringify(v, (_, x) =>
     x && typeof x === "object" && !Array.isArray(x)
@@ -273,7 +307,7 @@ sync.save(settings);
 
   // ------------------------------------------------------------ apps
 
-  let selected = null;
+  let selected = null, titles = {};
   async function openHub(fromForm) {
     $("tokenMsg").className = "small muted";
     try {
@@ -284,10 +318,12 @@ sync.save(settings);
       $("appsCard").hidden = false;
       const box = $("apps");
       box.replaceChildren();
-      apps.sort((x, y) => (APPS[x.app]?.title || x.app).localeCompare(APPS[y.app]?.title || y.app));
+      const titleOf = (a) => a.title || APPS[a.app]?.title || a.app;
+      titles = Object.fromEntries(apps.map((a) => [a.app, titleOf(a)]));
+      apps.sort((x, y) => titleOf(x).localeCompare(titleOf(y)));
       for (const a of apps) {
         const b = document.createElement("button");
-        b.textContent = (APPS[a.app]?.title || a.app) + (a.deleted ? " (deleted)" : "");
+        b.textContent = titleOf(a) + (a.deleted ? " (deleted)" : "");
         b.dataset.app = a.app;
         b.addEventListener("click", () => selectApp(a.app));
         box.append(b);
@@ -309,7 +345,7 @@ sync.save(settings);
     for (const b of $("apps").children) b.setAttribute("aria-pressed", String(b.dataset.app === app));
     history.replaceState(null, "", "#app=" + encodeURIComponent(app));
     $("historySection").hidden = false;
-    $("historyTitle").textContent = `${APPS[app]?.title || app}: version history`;
+    $("historyTitle").textContent = `${titles[app] || app}: version history`;
     $("timeline").replaceChildren(Object.assign(document.createElement("p"), { className: "muted", textContent: "Loading…" }));
     try {
       renderHistory(app, await api("/" + encodeURIComponent(app) + "/history"));
@@ -330,7 +366,7 @@ sync.save(settings);
   }
 
   function renderHistory(app, { current, versions }) {
-    const cfg = APPS[app] || {};
+    const cfg = cfgFor(app, current, versions);
     const tl = $("timeline");
     tl.replaceChildren();
     const entries = [...(current ? [{ ...current, isCurrent: true }] : []), ...versions];

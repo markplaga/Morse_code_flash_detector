@@ -2,9 +2,20 @@
   publish = "public"
   functions = "netlify/functions"
 
-# The client library is meant to be loaded or copied by other origins.
+# The client library is loaded by apps on other origins (via settings-hub-loader.js).
+# no-cache: browsers revalidate every time, so updates reach apps on their next launch.
 [[headers]]
-  for = "/settings-sync.js"
+  for = "/settings-hub.js"
   [headers.values]
     Access-Control-Allow-Origin = "*"
-    Cache-Control = "public, max-age=300"
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/settings-hub-loader.js"
+  [headers.values]
+    Access-Control-Allow-Origin = "*"
+
+[[headers]]
+  for = "/IMPLEMENTING.md"
+  [headers.values]
+    Content-Type = "text/markdown; charset=utf-8"

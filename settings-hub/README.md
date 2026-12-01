@@ -6,7 +6,10 @@ Netlify, so the same settings follow you to every device.
 - **Live:** https://markplaga-settings-hub.netlify.app (Netlify project `markplaga-settings-hub`)
 - **Storage:** Netlify Blobs, store `app-settings`, one JSON record per app
 - **Function:** `netlify/functions/settings.mts`
-- **Client:** `public/settings-sync.js` (also served at `/settings-sync.js`)
+- **Client library + standard sync panel:** `public/settings-hub.js`, served at `/settings-hub.js`.
+  Apps don't copy it; they load it through the loader.
+- **Loader:** `public/settings-hub-loader.js`, copied into each app once and never edited.
+- **Implementation guide:** [`public/IMPLEMENTING.md`](public/IMPLEMENTING.md), also served at `/IMPLEMENTING.md`
 
 ## API
 
@@ -56,39 +59,18 @@ Changing a variable takes effect on the next deploy.
 To rotate the token: set a new `SETTINGS_TOKEN`, redeploy, then on each device
 use **Disconnect** and connect again with the new token.
 
-## Adding sync to another app
+## Adding sync to an app
 
-1. Copy `public/settings-sync.js` into the app (keeping a local copy means the app still works offline).
-2. In the app:
+Follow [IMPLEMENTING.md](public/IMPLEMENTING.md). In short: copy `settings-hub-loader.js`
+into the app, add a panel element, and call `SettingsHub.use({ app, panel, getData, applyData })`.
 
-   ```js
-   // <script src="settings-sync.js"></script>, or in a module: import "./settings-sync.js";
-   const sync = SettingsSync.createSettingsSync({ app: "my-app", hub: "https://markplaga-settings-hub.netlify.app" });
-   const settings = sync.load({ theme: "dark" });                      // defaults; returns local copy instantly
-   sync.onRemote((s) => { Object.assign(settings, s); updateUI(); });  // newer copy from another device
-   // whenever the user changes a setting:
-   sync.save({ ...settings });
-   ```
+## Changing sync for every app
 
-3. Give the user a place to enter the token once per device: `await sync.setToken(value)`.
-   It is stored under `settingsHub.token` in `localStorage`, so every app on the same
-   origin (e.g. all apps under `markplaga.github.io`) shares it.
-
-Do not call `sync.save` from inside `onRemote`; that would push the same data back.
-
-**First connection.** When a device syncs an app for the first time: if the hub has
-nothing for that app yet, the device's current settings are uploaded unchanged. If the
-hub already has settings from another device, the hub's copy wins on this device
-(merging apps get `joining: true` and keep the hub's version of anything both copies
-have). "First time" is per app and per device, so it also applies when an app picks up
-a token that was entered in another app on the same site.
-
-After that, by default the newest change wins. For lists that can be edited on several devices
-(saved items, presets), pass `merge(local, remote)` to combine the two copies instead;
-see the Air Strings app for an example that merges saved layouts by name and keeps
-deletions as timestamped tombstones.
-
-Don't store secrets (API keys, passwords) here: the token lives in each browser's storage.
+Sync behaviour and the panel live in `public/settings-hub.js`. Edit it, bump `LIB_VERSION`,
+and deploy the hub. Apps pick up the new library the next time they open (they run their
+cached copy first, then switch on the following launch). Keep `use(config)`,
+`changed(app)` and the config fields backwards compatible. Don't change
+`settings-hub-loader.js` unless unavoidable: every app has its own copy of it.
 
 ## Deploying
 

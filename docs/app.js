@@ -1,8 +1,6 @@
 import { FlashDetector, encode } from "./decoder.js";
-import "./settings-sync.js";
-const { createSettingsSync } = globalThis.SettingsSync;
 
-const SETTINGS_HUB = "https://markplaga-settings-hub.netlify.app";
+const SYNC_APP = "morse-flash-reader"; // Settings Hub app id (settings-hub-loader.js)
 
 const $ = (id) => document.getElementById(id);
 const video = $("video"), overlay = $("overlay"), graph = $("graph");
@@ -13,9 +11,22 @@ const SAMPLE_W = 320;
 const GRAPH_SECONDS = 8;
 
 const DEFAULT_SETTINGS = { mode: "auto", wpm: 0, minContrast: 12, minRun: 0, sendText: "SOS", sendWpm: 8 };
-const sync = createSettingsSync({ app: "morse-flash-reader", hub: SETTINGS_HUB, defaults: DEFAULT_SETTINGS });
-const settings = sync.load();
-const saveSettings = () => sync.save({ ...settings });
+const SETTINGS_KEY = "morse-settings-v1";
+const settings = loadSettings();
+function loadSettings() {
+  try {
+    const own = JSON.parse(localStorage.getItem(SETTINGS_KEY));
+    if (own) return { ...DEFAULT_SETTINGS, ...own };
+    // Settings kept by the sync library before this app stored its own.
+    const synced = JSON.parse(localStorage.getItem(`settingsHub.app.${SYNC_APP}`));
+    if (synced?.data) return { ...DEFAULT_SETTINGS, ...synced.data };
+  } catch { /* storage unavailable or corrupt: use defaults */ }
+  return { ...DEFAULT_SETTINGS };
+}
+function storeSettings() {
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* storage unavailable */ }
+}
+const saveSettings = () => { storeSettings(); globalThis.SettingsHub?.changed(SYNC_APP); };
 const det = new FlashDetector({ minContrast: settings.minContrast });
 
 let stream = null, running = false, wakeLock = null;
@@ -388,32 +399,25 @@ function applySettingsToUI() {
   updateSendPreview();
 }
 
-// ------------------------------------------------------------------ settings sync
+// ------------------------------------------------------------------ settings sync (Settings Hub)
 
-sync.onRemote((remote) => { Object.assign(settings, remote); applySettingsToUI(); });
-sync.onStatus(({ state, message }) => {
-  $("syncStatus").textContent = message;
-  $("syncStatus").dataset.state = state;
-  const connected = sync.hasToken();
-  $("syncConnect").hidden = connected;
-  $("syncConnected").hidden = !connected;
-  $("syncHistory").hidden = !connected;
-});
-$("syncConnect").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const input = $("syncToken");
-  if (!input.value.trim()) return;
-  const ok = await sync.setToken(input.value);
-  if (ok) input.value = "";
-  else if (sync.status.state === "unauthorized") {
-    sync.clearToken();
-    $("syncStatus").textContent = "That token was rejected. Check it was copied exactly.";
-    $("syncStatus").dataset.state = "error";
-  }
-});
-$("syncNow").addEventListener("click", () => sync.pull());
-$("syncHistory").href = sync.historyUrl;
-$("syncDisconnect").addEventListener("click", () => sync.clearToken());
+globalThis.SettingsHub?.use({
+  app: SYNC_APP,
+  panel: "#syncPanel",
+  getData: () => ({ ...settings }),
+  applyData: (data) => { Object.assign(settings, DEFAULT_SETTINGS, data); storeSettings(); applySettingsToUI(); },
+  describe: {
+    title: "Morse Flash Reader",
+    fields: {
+      mode: { label: "Tracking mode", values: { auto: "Auto", tap: "Tap to lock", peak: "Brightest" } },
+      wpm: { label: "Sending speed", unit: "WPM", values: { 0: "Auto-detect" } },
+      minContrast: { label: "Minimum flash contrast" },
+      minRun: { label: "Ignore blips shorter than", unit: "ms" },
+      sendText: { label: "Test message" },
+      sendWpm: { label: "Test message speed", unit: "WPM" },
+    },
+  },
+}).catch(() => { /* sync unavailable: the app works on its own */ });
 
 // ------------------------------------------------------------------ sender
 

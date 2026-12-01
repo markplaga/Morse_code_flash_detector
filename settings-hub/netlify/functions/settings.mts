@@ -12,7 +12,7 @@ import type { Config } from "@netlify/functions";
  *   DELETE /api/settings/:app/history   -> 204 (forgets the app's history)
  *   POST   /api/settings/:app/restore   <- { savedAt }  -> record   (restores that history version)
  *
- * record = { app, data, updatedAt, savedAt, device?, resetAt?, restoredFrom? }
+ * record = { app, data, updatedAt, savedAt, device?, resetAt?, restoredFrom?, meta? }
  *
  * Auth: "Authorization: Bearer <SETTINGS_TOKEN>" on every request.
  * CORS: only origins matching ALLOWED_ORIGINS (comma-separated, "*" wildcards).
@@ -43,7 +43,15 @@ const HISTORY_SIZE = 5;
 type Rec = {
   app: string; data: unknown; updatedAt: number; savedAt: number;
   device?: string; resetAt?: string; restoredFrom?: number;
+  meta?: Record<string, unknown>; // the app's own wording for the history page (SettingsHub describe)
 };
+
+const titleOf = (rec: Rec) => {
+  const t = (rec.meta?.describe as { title?: unknown } | undefined)?.title;
+  return typeof t === "string" ? t.slice(0, 80) : "";
+};
+const cleanMeta = (m: unknown) =>
+  m && typeof m === "object" && !Array.isArray(m) && JSON.stringify(m).length <= 8192 ? (m as Record<string, unknown>) : undefined;
 
 const store = () => getStore({ name: "app-settings", consistency: "strong" });
 const historyStore = () => getStore({ name: "app-settings-history", consistency: "strong" });
@@ -122,7 +130,7 @@ export default async (req: Request) => {
     const live = new Set(blobs.map((b) => b.key));
     const apps = await Promise.all(blobs.map(async ({ key }) => {
       const meta = await s.getMetadata(key);
-      return { app: key, updatedAt: (meta?.metadata?.updatedAt as number) ?? null };
+      return { app: key, updatedAt: (meta?.metadata?.updatedAt as number) ?? null, title: (meta?.metadata?.title as string) || undefined };
     }));
     for (const { key } of hist) if (!live.has(key)) apps.push({ app: key, updatedAt: null, deleted: true } as never);
     return json({ apps });
@@ -152,9 +160,10 @@ export default async (req: Request) => {
     const rec: Rec = {
       app, data: version.data, updatedAt: now, savedAt: now,
       device: "Restored from history", resetAt: new Date(now).toISOString(), restoredFrom: version.savedAt,
+      meta: current?.meta ?? version.meta,
     };
     const { modified } = await s.setJSON(app, rec, {
-      metadata: { updatedAt: now },
+      metadata: { updatedAt: now, title: titleOf(rec) },
       ...(entry?.etag ? { onlyIfMatch: entry.etag } : { onlyIfNew: true }),
     });
     if (!modified) return json({ error: "settings changed while restoring; try again" }, 409);
@@ -172,7 +181,7 @@ export default async (req: Request) => {
     case "PUT": {
       const text = await req.text();
       if (text.length > MAX_BYTES) return json({ error: `body over ${MAX_BYTES} bytes` }, 413);
-      let body: { data?: unknown; updatedAt?: unknown; base?: unknown; reset?: unknown; device?: unknown };
+      let body: { data?: unknown; updatedAt?: unknown; base?: unknown; reset?: unknown; device?: unknown; meta?: unknown };
       try { body = JSON.parse(text); } catch { return json({ error: "invalid JSON" }, 400); }
       if (body.data === undefined) return json({ error: "missing 'data'" }, 400);
       const updatedAt = typeof body.updatedAt === "number" ? body.updatedAt : Date.now();
@@ -186,11 +195,11 @@ export default async (req: Request) => {
         if (staleReset || stale) return json({ conflict: true, ...current }, 409);
       }
 
-      const rec: Rec = { app, data: body.data, updatedAt, savedAt: Date.now(), device: cleanDevice(body.device) };
+      const rec: Rec = { app, data: body.data, updatedAt, savedAt: Date.now(), device: cleanDevice(body.device), meta: cleanMeta(body.meta) ?? current?.meta };
       if (current?.resetAt) rec.resetAt = current.resetAt;
       // Compare-and-set, so two devices saving at the same moment can't both win.
       const { modified } = await s.setJSON(app, rec, {
-        metadata: { updatedAt },
+        metadata: { updatedAt, title: titleOf(rec) },
         ...(force ? {} : entry?.etag ? { onlyIfMatch: entry.etag } : { onlyIfNew: true }),
       });
       if (!modified) {

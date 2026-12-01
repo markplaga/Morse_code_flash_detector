@@ -25,6 +25,7 @@ which GitHub Pages provides.
 5. **Settings › Sync across devices**: enter your settings hub token once on each device and
    your tracking mode, speed, contrast, blip filter and test message follow you everywhere.
    Settings are saved under the app name `morse-flash-reader` in the [settings hub](settings-hub/README.md).
+   To add the same sync to another app, follow [settings-hub/public/IMPLEMENTING.md](settings-hub/public/IMPLEMENTING.md).
 
 ### Development
 
