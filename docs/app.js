@@ -1,4 +1,5 @@
-import { FlashDetector, encode } from "./decoder.js";
+import { FlashDetector, encode } from "./decoder.js?release=1.0.0-20261202-2";
+import { setupUpdates } from "./update.js?release=1.0.0-20261202-2";
 
 const SYNC_APP = "morse-flash-reader"; // Settings Hub app id (settings-hub-loader.js)
 
@@ -23,8 +24,14 @@ function loadSettings() {
   } catch { /* storage unavailable or corrupt: use defaults */ }
   return { ...DEFAULT_SETTINGS };
 }
+let settingsSaved = true;
 function storeSettings() {
-  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* storage unavailable */ }
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    settingsSaved = true;
+  } catch {
+    settingsSaved = false;
+  }
 }
 const saveSettings = () => { storeSettings(); globalThis.SettingsHub?.changed(SYNC_APP); };
 const det = new FlashDetector({ minContrast: settings.minContrast });
@@ -473,9 +480,10 @@ flasher.addEventListener("click", stopSend);
 
 // ------------------------------------------------------------------ install as app
 
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
-}
+setupUpdates(() =>
+  settingsSaved && !stream && !running && !$("startBtn").disabled &&
+  !flasher.classList.contains("show") && !outputEl.textContent && !morseEl.textContent
+);
 
 const installCard = $("installCard"), installText = $("installText"), installBtn = $("installBtn");
 const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;

@@ -6,6 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0b0d10">
+<meta name="app-release" content="1.0.0-20261202-2">
 <title>Morse Flash Reader</title>
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -121,6 +122,10 @@
   #flasher { position: fixed; inset: 0; z-index: 10; background: #000; display: none;
     color: #555; font-size: 13px; align-items: flex-end; justify-content: center; padding-bottom: 40px; }
   #flasher.show { display: flex; }
+  #updatePanel { display: grid; gap: 8px; }
+  #updatePanel[hidden], #updateOffer[hidden] { display: none; }
+  .update-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  #updateStatus:empty { display: none; }
 </style>
 </head>
 <body>
@@ -215,11 +220,24 @@
       <p class="note">Turn screen brightness up and point this phone at another phone running this page. Tap anywhere to stop.</p>
     </div>
   </details>
+  <!-- PWA-UPDATE-SYSTEM v2 -->
+  <section class="card" id="updatePanel" aria-label="App updates" hidden>
+    <div class="update-row">
+      <span id="appVersion">Version 1.0.0</span>
+      <button id="checkUpdate" type="button">Check for updates</button>
+    </div>
+    <div class="update-row" id="updateOffer" hidden>
+      <span id="updateLabel" role="status"></span>
+      <button class="primary" id="acceptUpdate" type="button">Update now</button>
+      <button id="declineUpdate" type="button">Later</button>
+    </div>
+    <p id="updateStatus" class="note" role="status"></p>
+  </section>
 </main>
 
 <div id="flasher" role="button" aria-label="Stop flashing">tap to stop</div>
 
-<script src="settings-hub-loader.js"></script>
-<script type="module" src="app.js"></script>
+<script src="settings-hub-loader.js?release=1.0.0-20261202-2"></script>
+<script type="module" src="app.js?release=1.0.0-20261202-2"></script>
 </body>
 </html>

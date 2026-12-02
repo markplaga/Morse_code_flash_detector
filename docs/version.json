@@ -1,0 +1,7 @@
+{
+  "release": "1.0.0-20261202-2",
+  "version": "1.0.0",
+  "date": "2026-12-02",
+  "notes": "Isolate offline caches and add a user-confirmed update flow.",
+  "workerSha256": "d1633fe2b883838cf530eacc28ae46b5889c9a7f46d0a84c4a9ad92990989076"
+}

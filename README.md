@@ -54,3 +54,24 @@ morse-flash synth "SOS" test.mp4      # make a test video
 2. Pick an ON/OFF threshold automatically (midpoint of the two brightness clusters) with hysteresis.
 3. Turn ON/OFF runs into durations, estimate the dot length by clustering flash lengths,
    classify dots/dashes and letter/word gaps (1 / 3 / 7 units), and decode.
+
+### Publishing a web app update
+
+GitHub Pages serves the installed app under `/Morse_code_flash_detector/docs/`.
+Generate and verify a release after changing its shell, scripts, worker, or icons:
+
+```sh
+python3 tools/release.py 1.0.1 --notes "Describe the changes"
+python3 tools/release.py --check
+node --test docs/test/*.mjs
+```
+
+Commit the generated release files and changed assets together. For rollback,
+restore the intended working source in a reviewed branch and generate a new
+release from that source. Keep older caches while a client might still need them.
+
+The first update from the old worker activates after all existing Morse Reader
+windows close. Subsequent releases can be deferred or accepted from the App
+updates section. Stop the camera or flasher and copy any decoded output you
+want to keep before clearing it and applying an update. Saved settings carry
+over through the existing app storage.
