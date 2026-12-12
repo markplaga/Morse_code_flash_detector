@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#111318">
+<title>TV Remote</title>
+<style>
+  :root { --bg:#111318; --card:#1b1e25; --line:#2a2e38; --text:#eef0f4; --muted:#8a90a0; --accent:#4f8cff; --danger:#ff5c5c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom)); }
+  h1 { font-size: 20px; margin: 4px 0 16px; display: flex; align-items: center; gap: 8px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 24px 0 8px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+  input[type=text], input[type=url] { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid var(--line);
+    background: #0d0f13; color: var(--text); font-size: 16px; margin-bottom: 8px; }
+  button { font: inherit; border: 0; border-radius: 10px; padding: 12px 14px; background: #2a2f3b; color: var(--text); cursor: pointer; }
+  button.primary { background: var(--accent); color: #fff; font-weight: 600; }
+  button:active { transform: scale(.97); }
+  .row { display: flex; gap: 8px; }
+  .row > * { flex: 1; }
+  label.check { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; margin: 4px 0 10px; }
+  #list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+  #list li { display: flex; align-items: center; gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 6px 6px 6px 14px; }
+  #list .go { flex: 1; min-width: 0; background: none; padding: 8px 0; text-align: left; }
+  #list .name { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #list .url { display: block; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #list .tag { font-size: 11px; color: var(--accent); margin-left: 6px; font-weight: 500; }
+  #list .icon { background: none; color: var(--muted); padding: 10px; flex: 0 0 auto; }
+  .empty { color: var(--muted); font-size: 14px; text-align: center; padding: 16px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: #555; display: inline-block; }
+  .dot.on { background: #2ecc71; }
+  #toast { position: fixed; left: 50%; bottom: 32px; transform: translateX(-50%); background: #000c; padding: 10px 16px; border-radius: 20px; opacity: 0; transition: opacity .25s; pointer-events: none; }
+  .muted { color: var(--muted); font-size: 13px; }
+  code { background: #0d0f13; padding: 2px 6px; border-radius: 6px; word-break: break-all; }
+  details summary { color: var(--muted); cursor: pointer; }
+</style>
+</head>
+<body>
+<h1>TV Remote <span id="dot" class="dot" title="TV code set"></span></h1>
+
+<div id="pairCard" class="card">
+  <div class="muted" style="margin-bottom:8px">Enter the code shown in the corner of the TV page.</div>
+  <div class="row"><input id="codeIn" type="text" placeholder="TV code" autocapitalize="off" autocomplete="off" spellcheck="false" style="margin:0"><button class="primary" id="pairBtn" style="flex:0 0 auto">Connect</button></div>
+</div>
+
+<div id="main" hidden>
+  <div class="card">
+    <input id="urlIn" type="url" placeholder="https://…" autocapitalize="off" autocomplete="off" spellcheck="false">
+    <input id="nameIn" type="text" placeholder="Name (optional, for saving)">
+    <label class="check"><input type="checkbox" id="frameIn"> Keep it controllable (open inside the TV page — some sites refuse this)</label>
+    <div class="row">
+      <button class="primary" id="sendBtn">Send to TV</button>
+      <button id="saveBtn">Save</button>
+    </div>
+  </div>
+
+  <h2>Saved</h2>
+  <ul id="list"></ul>
+
+  <h2>TV</h2>
+  <div class="row">
+    <button id="homeBtn">Close page</button>
+    <button id="reloadBtn">Reload</button>
+    <button id="pingBtn">Test</button>
+  </div>
+  <p class="muted">“Close page” and “Reload” only reach the TV while it is still on the TV page (controllable mode). After a normal send, press Home in the TV's browser to come back.</p>
+
+  <h2>Settings</h2>
+  <details class="card">
+    <summary>TV code &amp; backup</summary>
+    <p class="muted">Connected to <code id="codeShow"></code></p>
+    <p class="muted">TV homepage: <code id="tvUrl"></code></p>
+    <div class="row">
+      <button id="changeBtn">Change code</button>
+      <button id="exportBtn">Export</button>
+      <button id="importBtn">Import</button>
+    </div>
+  </details>
+</div>
+
+<div id="toast"></div>
+
+<script src="shared.js"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var KEY_CODE = 'remote-code', KEY_LIST = 'remote-urls';
+  var code = cleanCode(new URLSearchParams(location.search).get('ch')) || cleanCode(localStorage.getItem(KEY_CODE));
+  var items = [];
+  try { items = JSON.parse(localStorage.getItem(KEY_LIST)) || []; } catch (e) {}
+
+  function toast(t) { var el = $('toast'); el.textContent = t; el.style.opacity = 1;
+    clearTimeout(toast.t); toast.t = setTimeout(function () { el.style.opacity = 0; }, 1800); }
+  function saveList() { localStorage.setItem(KEY_LIST, JSON.stringify(items)); render(); }
+
+  function setCode(c) {
+    code = cleanCode(c);
+    if (code) localStorage.setItem(KEY_CODE, code); else localStorage.removeItem(KEY_CODE);
+    $('pairCard').hidden = !!code; $('main').hidden = !code; $('dot').className = code ? 'dot on' : 'dot';
+    $('codeShow').textContent = code;
+    $('tvUrl').textContent = location.href.replace(/remote\.html.*$/, 'tv.html') + '?ch=' + code;
+  }
+
+  function send(msg) {
+    if (!code) return Promise.reject();
+    return fetch(RELAY + topicFor(code), { method: 'POST', body: JSON.stringify(msg) })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); toast('Sent to TV'); })
+      .catch(function () { toast('Could not reach the relay'); });
+  }
+
+  function hostOf(u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return u; } }
+
+  function render() {
+    var ul = $('list'); ul.innerHTML = '';
+    if (!items.length) { ul.innerHTML = '<li class="empty" style="display:block;border:0;background:none">No saved pages yet. Type a URL above and tap Save.</li>'; return; }
+    items.forEach(function (it, i) {
+      var li = document.createElement('li');
+      var go = document.createElement('button'); go.className = 'go';
+      var n = document.createElement('span'); n.className = 'name'; n.textContent = it.name || hostOf(it.url);
+      if (it.frame) { var t = document.createElement('span'); t.className = 'tag'; t.textContent = 'controllable'; n.appendChild(t); }
+      var u = document.createElement('span'); u.className = 'url'; u.textContent = it.url;
+      go.appendChild(n); go.appendChild(u);
+      go.onclick = function () { send({ cmd: 'open', url: it.url, mode: it.frame ? 'frame' : 'navigate' }); };
+      var up = document.createElement('button'); up.className = 'icon'; up.textContent = '↑'; up.title = 'Move up';
+      up.onclick = function () { if (i) { items.splice(i - 1, 0, items.splice(i, 1)[0]); saveList(); } };
+      var ed = document.createElement('button'); ed.className = 'icon'; ed.textContent = '✎'; ed.title = 'Edit';
+      ed.onclick = function () { $('urlIn').value = it.url; $('nameIn').value = it.name || ''; $('frameIn').checked = !!it.frame;
+        items.splice(i, 1); saveList(); window.scrollTo(0, 0); toast('Editing — tap Save when done'); };
+      var del = document.createElement('button'); del.className = 'icon'; del.textContent = '✕'; del.title = 'Delete';
+      del.onclick = function () { if (confirm('Delete "' + (it.name || it.url) + '"?')) { items.splice(i, 1); saveList(); } };
+      li.appendChild(go); li.appendChild(up); li.appendChild(ed); li.appendChild(del);
+      ul.appendChild(li);
+    });
+  }
+
+  $('pairBtn').onclick = function () { if (cleanCode($('codeIn').value)) { setCode($('codeIn').value); send({ cmd: 'ping' }); } };
+  $('codeIn').onkeydown = function (e) { if (e.key === 'Enter') $('pairBtn').click(); };
+  $('sendBtn').onclick = function () {
+    var url = normalizeUrl($('urlIn').value); if (!url) return toast('Enter a URL');
+    send({ cmd: 'open', url: url, mode: $('frameIn').checked ? 'frame' : 'navigate' });
+  };
+  $('saveBtn').onclick = function () {
+    var url = normalizeUrl($('urlIn').value); if (!url) return toast('Enter a URL');
+    items.unshift({ name: $('nameIn').value.trim(), url: url, frame: $('frameIn').checked });
+    $('urlIn').value = ''; $('nameIn').value = ''; $('frameIn').checked = false;
+    saveList(); toast('Saved');
+  };
+  $('homeBtn').onclick = function () { send({ cmd: 'home' }); };
+  $('reloadBtn').onclick = function () { send({ cmd: 'reload' }); };
+  $('pingBtn').onclick = function () { send({ cmd: 'ping' }); };
+  $('changeBtn').onclick = function () { setCode(''); };
+  $('exportBtn').onclick = function () {
+    var data = JSON.stringify({ code: code, urls: items });
+    if (navigator.clipboard) navigator.clipboard.writeText(data).then(function () { toast('Copied to clipboard'); });
+    else prompt('Copy this:', data);
+  };
+  $('importBtn').onclick = function () {
+    var raw = prompt('Paste exported data:'); if (!raw) return;
+    try { var d = JSON.parse(raw); if (Array.isArray(d.urls)) { items = d.urls; saveList(); } if (d.code) setCode(d.code); toast('Imported'); }
+    catch (e) { toast('That is not valid export data'); }
+  };
+
+  // Share-sheet / bookmarklet support: remote.html?url=...
+  var shared = new URLSearchParams(location.search).get('url');
+  if (shared) $('urlIn').value = shared;
+
+  setCode(code); render();
+})();
+</script>
+</body>
+</html>

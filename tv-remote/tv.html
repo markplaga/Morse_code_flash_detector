@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TV</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #fff; overflow: hidden;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; cursor: none; }
+  #idle { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; transition: opacity .6s; }
+  #clock { font-size: 14vw; font-weight: 200; letter-spacing: -0.02em; opacity: .85; font-variant-numeric: tabular-nums; }
+  #date { font-size: 2.4vw; opacity: .45; margin-top: -1vw; }
+  #pair { position: fixed; left: 3vw; bottom: 3vw; font-size: 1.6vw; opacity: .5; line-height: 1.5; transition: opacity 1s; }
+  #pair b { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 2.2vw; letter-spacing: .12em; opacity: 1; }
+  #status { position: fixed; right: 3vw; bottom: 3vw; width: 1vw; height: 1vw; border-radius: 50%; background: #555; opacity: .6; }
+  #status.on { background: #2ecc71; }
+  #frame { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; display: none; background: #000; }
+  body.framed #frame { display: block; }
+  body.framed #idle, body.framed #pair, body.framed #status { display: none; }
+  #toast { position: fixed; left: 50%; top: 45%; transform: translate(-50%, -50%); font-size: 2.4vw;
+    opacity: 0; transition: opacity .3s; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="idle"><div id="clock"></div><div id="date"></div></div>
+<div id="pair">Remote code<br><b id="code"></b><br><span id="remoteUrl"></span></div>
+<div id="status" title="relay connection"></div>
+<div id="toast"></div>
+<iframe id="frame" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+<script src="shared.js"></script>
+<script>
+(function () {
+  // --- channel code: from ?ch=, else saved, else new (and put it in the URL so it can be the homepage)
+  var params = new URLSearchParams(location.search);
+  var code = cleanCode(params.get('ch')) || cleanCode(localStorage.getItem('tv-code')) || newCode();
+  localStorage.setItem('tv-code', code);
+  if (params.get('ch') !== code) {
+    params.set('ch', code);
+    history.replaceState(null, '', location.pathname + '?' + params.toString());
+  }
+  var topic = topicFor(code);
+  var remote = location.href.replace(/tv\.html.*$/, 'remote.html');
+  document.getElementById('code').textContent = code;
+  document.getElementById('remoteUrl').textContent = remote.replace(/^https?:\/\//, '');
+
+  // --- clock
+  function tick() {
+    var d = new Date();
+    document.getElementById('clock').textContent =
+      d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    document.getElementById('date').textContent =
+      d.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
+  }
+  tick(); setInterval(tick, 1000);
+
+  // Fade the pairing hint after a minute; any key brings it back briefly.
+  var pairEl = document.getElementById('pair'), pairTimer;
+  function showPair() { pairEl.style.opacity = .5; clearTimeout(pairTimer);
+    pairTimer = setTimeout(function () { pairEl.style.opacity = 0; }, 60000); }
+  showPair();
+
+  // --- fullscreen: browsers only allow it after a key press / click, so grab the first one.
+  function goFull() {
+    var el = document.documentElement;
+    var fn = el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen || el.msRequestFullscreen;
+    if (fn && !(document.fullscreenElement || document.webkitFullscreenElement)) {
+      try { var p = fn.call(el); if (p && p.catch) p.catch(function () {}); } catch (e) {}
+    }
+  }
+  document.addEventListener('keydown', function () { goFull(); showPair(); });
+  document.addEventListener('click', goFull);
+
+  var toastEl = document.getElementById('toast'), toastTimer;
+  function toast(t) { toastEl.textContent = t; toastEl.style.opacity = .8; clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.style.opacity = 0; }, 2500); }
+
+  // --- commands
+  var frame = document.getElementById('frame');
+  var seen = {};
+  function handle(id, raw) {
+    if (id && seen[id]) return; if (id) seen[id] = 1;
+    var msg; try { msg = JSON.parse(raw); } catch (e) { msg = { cmd: 'open', url: raw }; }
+    if (!msg || !msg.cmd) return;
+    if (msg.cmd === 'open' && msg.url) {
+      var url = normalizeUrl(msg.url);
+      if (!/^https?:/i.test(url)) return;
+      if (msg.mode === 'frame') {
+        frame.src = url; document.body.classList.add('framed');
+      } else {
+        toast('Opening…');
+        location.href = url;  // leaves this page; press Home on the TV browser to come back
+      }
+    } else if (msg.cmd === 'home') {
+      frame.src = 'about:blank'; document.body.classList.remove('framed');
+    } else if (msg.cmd === 'reload') {
+      if (document.body.classList.contains('framed')) frame.src = frame.src; else location.reload();
+    } else if (msg.cmd === 'ping') {
+      toast('Remote connected'); showPair();
+    }
+  }
+
+  // --- relay: Server-Sent Events, with a polling fallback for old TV browsers
+  var statusEl = document.getElementById('status');
+  var since = Math.floor(Date.now() / 1000);  // ignore anything sent before this page loaded
+  function poll() {
+    fetch(RELAY + topic + '/json?poll=1&since=' + since).then(function (r) { return r.text(); })
+      .then(function (txt) {
+        statusEl.className = 'on';
+        txt.split('\n').forEach(function (line) {
+          if (!line) return; var m = JSON.parse(line);
+          if (m.event === 'message') { since = m.id; handle(m.id, m.message); }
+        });
+      }).catch(function () { statusEl.className = ''; })
+      .then(function () { setTimeout(poll, 2000); });
+  }
+  if (window.EventSource) {
+    var es = new EventSource(RELAY + topic + '/sse');
+    es.onopen = function () { statusEl.className = 'on'; };
+    es.onerror = function () { statusEl.className = ''; };
+    es.onmessage = function (e) {
+      try { var m = JSON.parse(e.data); if (m.event === 'message') handle(m.id, m.message); } catch (x) {}
+    };
+  } else {
+    poll();
+  }
+})();
+</script>
+</body>
+</html>
