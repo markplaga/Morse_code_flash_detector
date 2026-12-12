@@ -1,5 +1,7 @@
 # TV Remote
 
+Live at https://marktheartist-tv-remote.static.hf.space (TV: `/tv.html`, phone: `/remote.html`). Source of truth is this folder; the Hugging Face Space `MarkTheArtist/tv-remote` holds a copy.
+
 Send web pages from your phone to your TV's browser.
 
 - `tv.html` – open on the TV and set it as the browser's homepage. It shows a clock and a pairing code, with no other interface.
