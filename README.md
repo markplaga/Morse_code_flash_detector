@@ -50,3 +50,14 @@ morse-flash synth "SOS" test.mp4      # make a test video
 2. Pick an ON/OFF threshold automatically (midpoint of the two brightness clusters) with hysteresis.
 3. Turn ON/OFF runs into durations, estimate the dot length by clustering flash lengths,
    classify dots/dashes and letter/word gaps (1 / 3 / 7 units), and decode.
+
+## Piston Bout (robot boxing game)
+
+[`docs/bout/`](docs/bout/) is a separate 3D tabletop robot-boxing game (three.js + MediaPipe hand tracking).
+Once `main` is published it is at `https://markplaga.github.io/Morse_code_flash_detector/bout/`.
+
+- Each hand is a controller handle. Thumb **up** = guard, thumb swung to **horizontal** = throw that fist.
+  Moving the hands sways the robot (side to side, and forward/back by pushing toward the camera or raising the hands).
+- Modes: vs CPU, two players on one keyboard, and **remote opponent**: host gets a 6-digit code/link and the
+  opponent joins from their own device and camera. Messages go through the Boxsmith relay
+  (`wss://marktheartist-boxsmith-relay.hf.space/ws`, override with `?relay=`), or a BroadcastChannel for two tabs.

@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Piston Bout — hand-tracked robot boxing</title>
+<meta name="theme-color" content="#10131c">
+<style>
+  :root { --cream:#f3e6c8; --copper:#d0874a; --teal:#3cc2b0; --ink:#10131c; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; background:var(--ink); color:var(--cream); font-family: "Avenir Next", system-ui, sans-serif; overflow:hidden; }
+  #scene { position:fixed; inset:0; width:100%; height:100%; display:block; }
+  .hud { position:fixed; left:0; right:0; top:0; display:flex; justify-content:space-between; align-items:flex-start; padding:14px 18px; pointer-events:none; gap:16px; }
+  .fighter { width:min(34vw,360px); }
+  .fighter .name { font-weight:800; letter-spacing:.12em; font-size:15px; text-transform:uppercase; }
+  .fighter.right { text-align:right; }
+  .bar { height:12px; margin-top:6px; border-radius:6px; background:rgba(255,255,255,.12); overflow:hidden; border:1px solid rgba(255,255,255,.2); }
+  .bar i { display:block; height:100%; width:0%; transition: width .12s; }
+  .fighter.right .bar i { margin-left:auto; }
+  .lbl { font-size:10px; opacity:.6; letter-spacing:.15em; margin-top:3px; }
+  #score { font-size:28px; font-weight:800; letter-spacing:.1em; text-align:center; text-shadow:0 2px 10px #000; }
+  #status { font-size:12px; opacity:.75; text-align:center; margin-top:4px; }
+  #banner { position:fixed; left:50%; top:38%; transform:translate(-50%,-50%); font-size:clamp(40px,9vw,110px); font-weight:900; letter-spacing:.06em; color:var(--cream); text-shadow:0 6px 30px #000, 0 0 2px #000; pointer-events:none; text-align:center; opacity:0; transition:opacity .25s; }
+  #banner small { display:block; font-size:clamp(14px,2vw,22px); letter-spacing:.2em; font-weight:600; margin-top:8px; }
+  #cam { position:fixed; left:14px; bottom:14px; width:240px; height:180px; border-radius:10px; border:1px solid rgba(255,255,255,.25); background:#000; display:none; }
+  #help { position:fixed; right:14px; bottom:14px; font-size:12px; opacity:.7; text-align:right; line-height:1.5; pointer-events:none; }
+  #menu { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:radial-gradient(ellipse at center, rgba(16,19,28,.55), rgba(16,19,28,.92)); }
+  #menu.hidden { display:none; }
+  .card { width:min(560px,92vw); max-height:92vh; overflow:auto; background:rgba(24,28,40,.92); border:1px solid rgba(243,230,200,.2); border-radius:16px; padding:24px 26px; box-shadow:0 20px 60px rgba(0,0,0,.5); }
+  h1 { margin:0; font-size:34px; letter-spacing:.14em; font-weight:900; }
+  h1 span { color:var(--copper); } h1 b { color:var(--teal); }
+  .sub { opacity:.7; margin:6px 0 18px; font-size:14px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; margin:10px 0; align-items:center; }
+  button, select, input { font:inherit; }
+  button { cursor:pointer; border:1px solid rgba(243,230,200,.35); background:rgba(243,230,200,.08); color:var(--cream); padding:10px 14px; border-radius:10px; font-weight:700; letter-spacing:.04em; }
+  button:hover { background:rgba(243,230,200,.18); }
+  button.primary { background:var(--copper); color:#1a1008; border-color:transparent; }
+  button.teal { background:var(--teal); color:#06201c; border-color:transparent; }
+  input[type=text] { width:120px; padding:9px 10px; border-radius:10px; border:1px solid rgba(243,230,200,.35); background:#0c0f17; color:var(--cream); letter-spacing:.2em; font-weight:700; }
+  select { padding:8px; border-radius:8px; background:#0c0f17; color:var(--cream); border:1px solid rgba(243,230,200,.35); }
+  label { font-size:13px; opacity:.85; }
+  .sect { border-top:1px solid rgba(243,230,200,.12); margin-top:14px; padding-top:12px; }
+  .sect h3 { margin:0 0 6px; font-size:12px; letter-spacing:.2em; opacity:.6; font-weight:700; }
+  #roomInfo { font-size:14px; line-height:1.5; }
+  #roomInfo .code { font-size:30px; font-weight:900; letter-spacing:.25em; color:var(--teal); }
+  #roomInfo a { color:var(--teal); word-break:break-all; }
+  .small { font-size:12px; opacity:.65; line-height:1.5; }
+  #menuBtn { position:fixed; right:14px; top:64px; pointer-events:auto; padding:6px 10px; font-size:12px; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<canvas id="scene"></canvas>
+
+<div class="hud">
+  <div class="fighter left">
+    <div class="name" id="n0" style="color:var(--copper)">Rivet</div>
+    <div class="bar"><i id="b0" style="background:linear-gradient(90deg,#f3c36b,#ff5a2e)"></i></div>
+    <div class="lbl">CHIN LATCH</div>
+  </div>
+  <div><div id="score">0 — 0</div><div id="status"></div></div>
+  <div class="fighter right">
+    <div class="name" id="n1" style="color:var(--teal)">Gauge</div>
+    <div class="bar"><i id="b1" style="background:linear-gradient(270deg,#9ff2e6,#ff5a2e)"></i></div>
+    <div class="lbl">CHIN LATCH</div>
+  </div>
+</div>
+<button id="menuBtn">☰ Menu</button>
+<div id="banner"></div>
+<canvas id="cam" width="240" height="180"></canvas>
+<video id="video" playsinline muted style="display:none"></video>
+<div id="help"></div>
+
+<div id="menu">
+  <div class="card">
+    <h1><span>PISTON</span> <b>BOUT</b></h1>
+    <div class="sub">Two tin-plate boxing robots on a tabletop ring. Grip the air like the twin handles,
+      flick a thumb from <b>up</b> to <b>horizontal</b> to throw that fist, and move your hands to sway and duck.
+      Rattle the other robot's chin latch loose and its head springs up.</div>
+
+    <div class="row">
+      <button class="primary" id="bCpu">▶ Fight the CPU</button>
+      <select id="diff"><option value="0">Easy</option><option value="1" selected>Normal</option><option value="2">Hard</option></select>
+      <button id="bLocal">Two players, one keyboard</button>
+    </div>
+
+    <div class="sect">
+      <h3>REMOTE OPPONENT</h3>
+      <div class="row">
+        <button class="teal" id="bHost">Host a match</button>
+        <input type="text" id="code" placeholder="6-digit code" inputmode="numeric" maxlength="6">
+        <button id="bJoin">Join</button>
+      </div>
+      <div id="roomInfo" class="small">Your opponent opens the link (or types the code) on their own computer or phone,
+        with their own camera. Moves travel through the same relay as the Rubens Tube remote.</div>
+    </div>
+
+    <div class="sect">
+      <h3>CONTROLS</h3>
+      <div class="row">
+        <button id="bCam">📷 Turn on hand tracking</button>
+        <button id="bCal" title="Hold both hands at rest, thumbs up, then press">Re-centre handles (C)</button>
+      </div>
+      <div class="row">
+        <label>Thumb "press" angle <input type="range" id="thr" min="35" max="80" value="55"> <span id="thrV">55°</span></label>
+      </div>
+      <div class="row">
+        <label>Lean forward/back by
+          <select id="depth"><option value="depth">pushing hands toward camera</option><option value="height">raising hands</option></select></label>
+        <label>Sensitivity <input type="range" id="sens" min="0.5" max="2" step="0.1" value="1"></label>
+      </div>
+      <div class="row">
+        <label>View <select id="view"><option value="behind">Behind my robot</option><option value="side">Ringside</option><option value="high">Overhead</option></select></label>
+      </div>
+      <div class="small">Keyboard: <b>A/D</b> sway, <b>W/S</b> lean in/out, <b>Q/E</b> left/right fist.
+        Player 2 (one-keyboard mode): <b>←/→</b>, <b>↑/↓</b>, <b>,</b> and <b>.</b>
+        <b>Space</b> resets the heads for a rematch. <b>V</b> changes view.</div>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="game.js"></script>
+</body>
+</html>
