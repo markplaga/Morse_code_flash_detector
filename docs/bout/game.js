@@ -1,6 +1,7 @@
 // Piston Bout: an original tabletop robot-boxing game in 3D.
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { HandInput } from "./hands.js";
 import { Link, newRoomCode } from "./net.js";
 
@@ -205,6 +206,45 @@ fighters[0].root.position.set(0, 0, GAP); scene.add(fighters[0].root);
 fighters[1].root.position.set(0, 0, -GAP); fighters[1].root.rotation.y = Math.PI; scene.add(fighters[1].root);
 controllers[0].g.position.set(0, -0.01, RING + 0.32); scene.add(controllers[0].g);
 controllers[1].g.position.set(0, -0.01, -RING - 0.32); controllers[1].g.rotation.y = Math.PI; scene.add(controllers[1].g);
+
+// ---------------------------------------------------------------- Blender models (blender/build_models.py)
+// The game starts with the simple built-in shapes above and swaps in the Blender models once they load.
+function fromGltf(root, style) {
+  const n = (name) => root.getObjectByName(name);
+  root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  const arms = [-1, 1].map((side) => {
+    const s = side < 0 ? "L" : "R";
+    const shoulder = n("shoulder_" + s); shoulder.rotation.order = "YXZ";
+    return { shoulder, elbow: n("elbow_" + s), glove: n("glove_" + s), side };
+  });
+  let porthole = n("porthole");
+  if (porthole && porthole.isMesh) porthole.material = porthole.material.clone();
+  else if (porthole) { porthole.traverse((o) => { if (o.isMesh) porthole = o; }); if (porthole.isMesh) porthole.material = porthole.material.clone(); }
+  return { root, lean: n("lean"), neck: n("neck"), head: n("head"), coil: n("coil"), arms, headR: 0.17,
+    gaugeNeedle: style === "gauge" ? n("needle") : null, porthole: style === "rivet" && porthole && porthole.isMesh ? porthole : null, torso: n("torso") };
+}
+
+function swap(oldRoot, newRoot) {
+  newRoot.position.copy(oldRoot.position); newRoot.rotation.copy(oldRoot.rotation);
+  scene.remove(oldRoot); scene.add(newRoot);
+}
+
+const loader = new GLTFLoader();
+const load = (f) => new Promise((ok, bad) => loader.load(new URL("models/" + f, import.meta.url).href, (g) => ok(g.scene), undefined, bad));
+Promise.all([load("rivet.glb"), load("gauge.glb"), load("controller.glb")]).then(([r, g, c]) => {
+  ["rivet", "gauge"].forEach((style, i) => {
+    const f = fromGltf(i === 0 ? r : g, style);
+    if (!f.lean || !f.head || f.arms.some((a) => !a.shoulder || !a.elbow || !a.glove)) throw new Error("model is missing named pivots");
+    swap(fighters[i].root, f.root); fighters[i] = f;
+  });
+  [c, c.clone(true)].forEach((root, i) => {
+    root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    const handles = ["L", "R"].map((s) => ({ pivot: root.getObjectByName("handle_" + s), plunger: root.getObjectByName("plunger_" + s) }));
+    swap(controllers[i].g, root); controllers[i] = { g: root, handles };
+  });
+  modelsReady = true;
+}).catch((e) => console.warn("Using built-in robot shapes:", e));
+let modelsReady = false;
 
 // ---------------------------------------------------------------- simulation state
 const newBot = () => ({ lx: 0, lz: 0, vx: 0, vz: 0, latch: 0, pop: 0, popV: 0, ko: false, flash: 0,
@@ -627,4 +667,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // for automated checks
-window.__bout = { S, inputs, fighters, step, resetRound, setMode: (m) => (mode = m) };
+window.__bout = { S, inputs, fighters, step, resetRound, setMode: (m) => (mode = m), get modelsReady() { return modelsReady; } };

@@ -61,3 +61,18 @@ Once `main` is published it is at `https://markplaga.github.io/Morse_code_flash_
 - Modes: vs CPU, two players on one keyboard, and **remote opponent**: host gets a 6-digit code/link and the
   opponent joins from their own device and camera. Messages go through the Boxsmith relay
   (`wss://marktheartist-boxsmith-relay.hf.space/ws`, override with `?relay=`), or a BroadcastChannel for two tabs.
+
+### Robot models (Blender)
+
+The robots (Rivet and Gauge) and the twin-handle controller are modelled in Blender by
+[`blender/build_models.py`](blender/build_models.py), which saves `blender/*.blend` and exports
+`docs/bout/models/*.glb` for the game. Edit the `.blend` files or the script, then rebuild:
+
+```sh
+blender --background --python blender/build_models.py            # or: pip install bpy && python blender/build_models.py
+blender --background --python blender/build_models.py -- --preview blender/preview.png   # also renders a preview
+```
+
+Keep the named pivot empties (`lean`, `torso`, `neck`, `coil`, `head`, `shoulder_L/R`, `elbow_L/R`,
+`glove_L/R`, `needle`, `porthole`, `handle_L/R`, `plunger_L/R`) with zero rotation: the game animates them.
+If the models fail to load, the game falls back to its built-in shapes.
