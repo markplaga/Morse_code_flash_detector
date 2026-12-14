@@ -1,6 +1,6 @@
 // Offline support: cache the app shell; serve cached files, refresh in background.
 // Bump VERSION whenever files change so installed apps pick up the update.
-const VERSION = "v3";
+const VERSION = "v2";
 const CACHE = `morse-reader-${VERSION}`;
 const ASSETS = [
   "./",
@@ -29,8 +29,7 @@ self.addEventListener("activate", (e) => {
 
 self.addEventListener("fetch", (e) => {
   const req = e.request;
-  const url = new URL(req.url);
-  if (req.method !== "GET" || url.origin !== location.origin || url.pathname.includes("/bout/")) return;
+  if (req.method !== "GET" || new URL(req.url).origin !== location.origin) return;
   e.respondWith(
     caches.open(CACHE).then(async (cache) => {
       const cached = await cache.match(req, { ignoreSearch: true });
